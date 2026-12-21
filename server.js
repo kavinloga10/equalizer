@@ -175,6 +175,34 @@ app.use((req, res, next) => {
 });
 app.use(cors({ origin: ALLOWED_ORIGINS }));
 
+// Makes a profile match what Stripe says about a subscription right now.
+// Reading the live subscription, rather than the event's snapshot, keeps this
+// correct when Stripe delivers events late, twice, or out of order. Throws on
+// any failure: the webhook then answers 500 and Stripe retries, so a payment
+// can't be silently lost.
+async function syncSubscription(subscriptionId, checkoutUserId) {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const userId = sub.metadata?.user_id || checkoutUserId;
+  const isActive = sub.status === 'active' || sub.status === 'trialing';
+
+  if (isActive && userId) {
+    const { data, error } = await supabaseAdmin.from('profiles').update({
+      is_pro: true,
+      stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id,
+      stripe_subscription_id: sub.id,
+    }).eq('id', userId).select('id');
+    if (error) throw new Error(`Could not turn on Pro for subscription ${sub.id}: ${error.message}`);
+    if (!data.length) throw new Error(`Subscription ${sub.id} is paid, but its user has no profile`);
+    return;
+  }
+
+  // Matched on the subscription, so an old one ending can't switch off a newer
+  // one. No matching row is fine: that subscription wasn't granting Pro.
+  const { error } = await supabaseAdmin.from('profiles')
+    .update({ is_pro: isActive }).eq('stripe_subscription_id', sub.id);
+  if (error) throw new Error(`Could not update Pro for subscription ${sub.id}: ${error.message}`);
+}
+
 // Stripe needs the raw, unparsed body to verify a webhook's signature, so
 // this route is registered (with its own raw-body middleware) before the
 // global express.json() below -- a request that matches this path and gets
@@ -191,20 +219,13 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
   }
 
   try {
+    const object = event.data.object;
     if (event.type === 'checkout.session.completed') {
-      const session = event.data.object;
-      const userId = session.client_reference_id;
-      if (userId) {
-        await supabaseAdmin.from('profiles').update({
-          is_pro: true,
-          stripe_customer_id: session.customer,
-          stripe_subscription_id: session.subscription,
-        }).eq('id', userId);
+      if (object.subscription && object.client_reference_id) {
+        await syncSubscription(object.subscription, object.client_reference_id);
       }
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
-      const sub = event.data.object;
-      const stillActive = sub.status === 'active' || sub.status === 'trialing';
-      await supabaseAdmin.from('profiles').update({ is_pro: stillActive }).eq('stripe_subscription_id', sub.id);
+      await syncSubscription(object.id);
     }
     res.json({ received: true });
   } catch (err) {
@@ -283,12 +304,22 @@ const validMessages = (messages) => Array.isArray(messages) && messages.length >
 app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req, res) => {
   const { id: userId, email } = req.user;
   const returnTo = ALLOWED_ORIGINS.includes(req.headers.origin) ? req.headers.origin : 'https://equalizer-app.com';
-  if (!stripe) return res.status(500).json({ error: 'Payments are not configured yet.' });
+  if (!stripe || !supabaseAdmin || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(500).json({ error: 'Payments are not configured yet.' });
+
+  // Never take a payment we couldn't record, or a second one from a Pro user.
+  const { data: profile, error: profileError } = await supabaseAdmin.from('profiles')
+    .select('is_pro, stripe_subscription_id').eq('id', userId).maybeSingle();
+  if (profileError || !profile) {
+    console.error('Checkout blocked, profile not readable:', profileError?.message || 'no profile');
+    return res.status(503).json({ error: 'Could not start checkout. Try again in a moment!' });
+  }
+  if (profile.is_pro) return res.status(409).json({ error: 'You already have Equalizer Pro.' });
 
   try {
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       client_reference_id: userId,
+      subscription_data: { metadata: { user_id: userId } },
       customer_email: email,
       line_items: [{
         price_data: {

@@ -21,6 +21,10 @@
   <div class="student-count-badge" id="student-count-badge" style="display:none">🎓 <strong id="student-count-value">0</strong> students helped so far</div>
 </div>
 <div class="auth-card">
+  <div id="auth-notice" role="status" style="display:none;margin-bottom:20px;padding:14px 16px;background:var(--gray-100);color:var(--gray-700);border-radius:var(--radius);font-size:14px;line-height:1.5">
+    <div id="auth-notice-text"></div>
+    <button class="btn btn-outline" id="resend-confirm-btn" style="margin-top:10px;padding:6px 14px;font-size:13px" onclick="resendConfirmation()">Resend confirmation email</button>
+  </div>
   <div class="form-group">
     <label>Email address</label>
     <input type="email" id="login-email" placeholder="you@example.com">
@@ -696,6 +700,9 @@ const API_BASE = STATIC_HOSTS.includes(location.hostname)
 // restricted per-user via the Row Level Security policies in supabase/schema.sql.
 const SUPABASE_URL = 'https://xdsrpjsrtwqqppoxwsot.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_jgVEA917RWIrOav8Hcq42w_YwaFTdA7';
+// Read before the client is created, since it may clean up the URL itself.
+const authLinkError = new URLSearchParams(location.hash.slice(1)).get('error_code')
+  || new URLSearchParams(location.search).get('error_code');
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 sb.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') document.getElementById('reset-password-modal').style.display = 'flex';
@@ -1391,10 +1398,43 @@ async function doLogin() {
   const password = document.getElementById('login-pw').value;
   if (!email || !password) { toast('Please enter your email and password.', 'error'); return; }
   const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error?.code === 'email_not_confirmed') {
+    showAuthNotice('Please confirm your email first. Check your inbox and spam folder for the link, or send a new one.');
+    return;
+  }
   if (error) { toast(error.message, 'error'); return; }
+  document.getElementById('auth-notice').style.display = 'none';
   const loaded = await loadUserSession();
   if (!loaded) { toast('Signed in, but something went wrong loading your dashboard.', 'error'); return; }
   enterDashboard(true);
+}
+
+function showAuthNotice(text) {
+  document.getElementById('auth-notice-text').textContent = text;
+  document.getElementById('auth-notice').style.display = 'block';
+}
+
+// An email link that was already used or is too old comes back with an error
+// in the URL. Often the account is confirmed anyway (each link works once),
+// so suggest signing in first. Fixed wording only: never show URL text.
+function handleAuthLinkError(hasSession) {
+  if (!authLinkError) return;
+  history.replaceState(null, '', location.pathname);
+  if (hasSession) return;
+  showAuthNotice('That email link was already used or has expired. Your account may already be confirmed, so try signing in. If that doesn’t work, enter your email below and send a new link. Resetting your password? Use “Forgot password?” again.');
+}
+
+async function resendConfirmation() {
+  const input = document.getElementById('login-email');
+  const email = input.value.trim();
+  if (!email) { toast('Enter your email address first.', 'error'); input.focus(); return; }
+  const btn = document.getElementById('resend-confirm-btn');
+  btn.disabled = true;
+  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+  if (error) { toast(error.message, 'error'); btn.disabled = false; return; }
+  // Same message whether or not the account exists or is already confirmed.
+  toast('If that account still needs confirming, a new email is on its way.', 'success');
+  setTimeout(() => { btn.disabled = false; }, 60000);
 }
 
 async function doSignup() {
@@ -2977,6 +3017,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadStudentCount();
   await loadQuestions();
   const hasSession = await loadUserSession();
+  handleAuthLinkError(hasSession);
   if (hasSession) {
     loadDebateResolutions();
     loadDebateHistory();

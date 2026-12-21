@@ -257,17 +257,20 @@ async function requireUser(req, res, next) {
 // In-memory limits: enough for the single server instance this runs on, but
 // they reset on restart and would need a shared store with several instances.
 const HOUR_MS = 60 * 60 * 1000;
-function rateLimit(max, windowMs = HOUR_MS) {
+// proMax: optional higher limit for Pro users, looked up only once someone
+// passes the normal one.
+function rateLimit(max, { proMax = max, windowMs = HOUR_MS } = {}) {
   const hits = new Map();
   setInterval(() => {
     const now = Date.now();
     for (const [id, h] of hits) if (h.resetAt <= now) hits.delete(id);
   }, windowMs).unref();
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const now = Date.now();
     let h = hits.get(req.user.id);
     if (!h || h.resetAt <= now) hits.set(req.user.id, h = { count: 0, resetAt: now + windowMs });
-    if (++h.count > max) {
+    const count = ++h.count;
+    if (count > proMax || (count > max && !(await requirePro(req.user.id)))) {
       res.set('Retry-After', String(Math.ceil((h.resetAt - now) / 1000)));
       return res.status(429).json({ error: "You've sent a lot of requests. Take a short break and try again later!" });
     }
@@ -288,7 +291,7 @@ function aiDailyCap(req, res, next) {
   next();
 }
 
-const chatLimit = rateLimit(60);
+const chatLimit = rateLimit(60, { proMax: 200 });
 const gradingLimit = rateLimit(15);
 const practiceSetLimit = rateLimit(15);
 const checkoutLimit = rateLimit(10);
@@ -326,7 +329,7 @@ app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req,
       line_items: [{
         price_data: {
           currency: 'usd',
-          product_data: { name: 'Equalizer Pro', description: 'Unlimited AI Tutor chat + AI-generated custom practice sets' },
+          product_data: { name: 'Equalizer Pro', description: 'Ask the AI Tutor anything, anytime + AI-generated custom practice sets' },
           unit_amount: PRO_MONTHLY_PRICE_CENTS,
           recurring: { interval: 'month' },
         },

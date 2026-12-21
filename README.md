@@ -11,7 +11,7 @@
 - **AI Tutor** — when you miss a question, a docked chat panel opens scoped to that exact question (not a generic chatbot) and walks you through the reasoning, step by step.
 - **Writing Assessment** — an essay-writing practice test graded against an official, publicly released admissions rubric.
 - **Formula Bank, Progress tracking, Leaderboard, Daily streaks** — the usual study-habit scaffolding.
-- **Equalizer Pro** (optional, $4.99/mo) — unlimited AI Tutor chat and AI-generated custom practice sets. Core test prep above is free for every student, always; Pro only adds extras on top, it never gates admissions prep itself.
+- **Equalizer Pro** (optional, $4.99/mo) — ask the AI Tutor anything, anytime (up to 200 messages an hour), and AI-generated custom practice sets. Core test prep above is free for every student, always; Pro only adds extras on top, it never gates admissions prep itself.
 
 ## Tech stack
 

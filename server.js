@@ -308,7 +308,7 @@ app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req,
 
   // Never take a payment we couldn't record, or a second one from a Pro user.
   const { data: profile, error: profileError } = await supabaseAdmin.from('profiles')
-    .select('is_pro, stripe_subscription_id').eq('id', userId).maybeSingle();
+    .select('is_pro, stripe_customer_id').eq('id', userId).maybeSingle();
   if (profileError || !profile) {
     console.error('Checkout blocked, profile not readable:', profileError?.message || 'no profile');
     return res.status(503).json({ error: 'Could not start checkout. Try again in a moment!' });
@@ -320,7 +320,9 @@ app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req,
       mode: 'subscription',
       client_reference_id: userId,
       subscription_data: { metadata: { user_id: userId } },
-      customer_email: email,
+      // A returning subscriber keeps one Stripe customer, so the billing page
+      // always shows all of their subscriptions.
+      ...(profile.stripe_customer_id ? { customer: profile.stripe_customer_id } : { customer_email: email }),
       line_items: [{
         price_data: {
           currency: 'usd',
@@ -337,6 +339,31 @@ app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req,
   } catch (err) {
     console.error('Stripe checkout session error:', err);
     res.status(502).json({ error: 'Could not start checkout. Try again in a moment!' });
+  }
+});
+
+// Opens Stripe's own billing page, where a subscriber can cancel, change their
+// card or see invoices. The customer id comes from the signed-in user's
+// profile (students can't edit it), never from the request.
+app.post('/api/billing-portal', requireUser, checkoutLimit, async (req, res) => {
+  if (!stripe || !supabaseAdmin) return res.status(500).json({ error: 'Payments are not configured yet.' });
+  const returnTo = ALLOWED_ORIGINS.includes(req.headers.origin) ? req.headers.origin : 'https://equalizer-app.com';
+  const failed = { error: 'Could not open billing. Try again in a moment!' };
+
+  const { data: profile, error } = await supabaseAdmin.from('profiles')
+    .select('stripe_customer_id').eq('id', req.user.id).maybeSingle();
+  if (error) {
+    console.error('Billing portal profile error:', error.message);
+    return res.status(503).json(failed);
+  }
+  if (!profile?.stripe_customer_id) return res.status(404).json({ error: 'No subscription found for this account.' });
+
+  try {
+    const session = await stripe.billingPortal.sessions.create({ customer: profile.stripe_customer_id, return_url: `${returnTo}/` });
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error('Stripe billing portal error:', err);
+    res.status(502).json(failed);
   }
 });
 

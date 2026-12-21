@@ -449,6 +449,10 @@
 
   <!-- PRO -->
   <div class="dash-panel" id="panel-pro">
+    <div id="pro-billing" style="display:none;text-align:right;margin-bottom:16px">
+      <button class="btn btn-outline" onclick="openBillingPortal()" id="pro-billing-btn">Manage subscription</button>
+      <p style="font-size:12px;color:var(--gray-500);margin-top:6px">Cancel, change your card, or see receipts on Stripe.</p>
+    </div>
     <div id="pro-upsell" style="display:none">
       <div class="panel-card" style="max-width:560px;margin:0 auto;text-align:center">
         <div style="font-size:40px;margin-bottom:8px">⭐</div>
@@ -845,7 +849,7 @@ async function loadUserSession() {
   if (profileLoadError) return false;
   if (!profile) profile = await createProfile(session.user);
   if (!profile) return false;
-  currentUser = { id: session.user.id, name: profile.name, email: session.user.email, targetTest: profile.target_test, targetDate: profile.target_date, policyAccepted: !!profile.policy_accepted, isPro: !!profile.is_pro };
+  currentUser = { id: session.user.id, name: profile.name, email: session.user.email, targetTest: profile.target_test, targetDate: profile.target_date, policyAccepted: !!profile.policy_accepted, isPro: !!profile.is_pro, hasBilling: !!profile.stripe_customer_id };
   progress = await loadProgress(session.user.id);
   return true;
 }
@@ -2399,6 +2403,8 @@ function renderProPanel() {
   const upsell = document.getElementById('pro-upsell');
   const features = document.getElementById('pro-features');
   if (!upsell || !features) return;
+  // Also shown without Pro, so someone whose card failed can fix or cancel it.
+  document.getElementById('pro-billing').style.display = currentUser.hasBilling ? 'block' : 'none';
   if (currentUser.isPro) {
     upsell.style.display = 'none';
     features.style.display = 'block';
@@ -2425,6 +2431,22 @@ async function startProCheckout() {
   }
 }
 
+async function openBillingPortal() {
+  const btn = document.getElementById('pro-billing-btn');
+  btn.disabled = true;
+  btn.textContent = 'Opening…';
+  try {
+    const res = await apiPost('/api/billing-portal', {});
+    const data = await res.json();
+    if (!res.ok || !data.url) throw new Error(data.error || 'Billing failed');
+    window.location.href = data.url;
+  } catch (err) {
+    toast("Couldn't open your billing page. Try again in a moment.", 'error');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Manage subscription';
+}
+
 // Called once on load if the user just returned from a completed Stripe
 // Checkout. The webhook that actually flips is_pro runs independently and
 // can land slightly after Stripe's redirect, so this polls briefly instead
@@ -2439,6 +2461,8 @@ async function handleProCheckoutReturn() {
     const { data: profile } = await sb.from('profiles').select('is_pro').eq('id', currentUser.id).single();
     if (profile?.is_pro) {
       currentUser.isPro = true;
+      currentUser.hasBilling = true;
+      renderProPanel();
       toast('Welcome to Equalizer Pro! 🎉', 'success');
       return;
     }

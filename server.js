@@ -20,6 +20,13 @@ const supabaseAdmin = process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
   : null;
 
+// Public client, used only to verify the login token a request carries. The
+// publishable key is the same one index.html ships, so it isn't a secret.
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_jgVEA917RWIrOav8Hcq42w_YwaFTdA7';
+const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
 const PRO_MONTHLY_PRICE_CENTS = 499; // $4.99/mo -- change here to adjust the price shown at checkout.
 
 const SYSTEM_PROMPT = `You are Equalizer AI, a friendly and encouraging tutor for middle school students (grades 6-9) preparing for the Academies of Loudoun (AOS/AET) admissions process. You help with math, science, reading comprehension, logical reasoning, and vocabulary. Keep answers clear, step-by-step, and age-appropriate. Use encouraging language. When explaining math, show the steps. If a student seems frustrated, be extra supportive. Keep responses concise — 2-5 sentences or clear numbered steps. End with a follow-up question or offer to show a practice problem.`;
@@ -155,6 +162,17 @@ const ALLOWED_ORIGINS = [
   'http://localhost:8743',
 ];
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Strict-Transport-Security': 'max-age=31536000',
+  });
+  next();
+});
 app.use(cors({ origin: ALLOWED_ORIGINS }));
 
 // Stripe needs the raw, unparsed body to verify a webhook's signature, so
@@ -195,16 +213,77 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
   }
 });
 
-app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.json({ limit: '200kb' }));
+
+// Only these files are public. Never serve the whole folder: it also holds
+// server code, SQL, and anything else that happens to be deployed.
+const PUBLIC_FILES = { '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css', '/policy.html': 'policy.html' };
+for (const [route, file] of Object.entries(PUBLIC_FILES)) {
+  app.get(route, (req, res) => res.sendFile(path.join(__dirname, file)));
+}
+
+// Identifies the caller from their Supabase login token. Every /api route
+// below uses req.user from here, never an id or email from the request body.
+async function requireUser(req, res, next) {
+  const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.authorization || '')?.[1];
+  if (!token) return res.status(401).json({ error: 'Please sign in first.' });
+  const { data, error } = await supabaseAuth.auth.getUser(token);
+  if (error || !data?.user) return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+  req.user = data.user;
+  next();
+}
+
+// In-memory limits: enough for the single server instance this runs on, but
+// they reset on restart and would need a shared store with several instances.
+const HOUR_MS = 60 * 60 * 1000;
+function rateLimit(max, windowMs = HOUR_MS) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [id, h] of hits) if (h.resetAt <= now) hits.delete(id);
+  }, windowMs).unref();
+  return (req, res, next) => {
+    const now = Date.now();
+    let h = hits.get(req.user.id);
+    if (!h || h.resetAt <= now) hits.set(req.user.id, h = { count: 0, resetAt: now + windowMs });
+    if (++h.count > max) {
+      res.set('Retry-After', String(Math.ceil((h.resetAt - now) / 1000)));
+      return res.status(429).json({ error: "You've sent a lot of requests. Take a short break and try again later!" });
+    }
+    next();
+  };
+}
+
+// Ceiling on AI calls across all users, so many throwaway accounts together
+// still can't run up an unlimited bill. Override with AI_DAILY_LIMIT.
+const AI_DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT) || 2000;
+let aiDay = '';
+let aiCallsToday = 0;
+function aiDailyCap(req, res, next) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== aiDay) { aiDay = today; aiCallsToday = 0; }
+  if (aiCallsToday >= AI_DAILY_LIMIT) return res.status(429).json({ error: 'The AI features have hit their limit for today. Please try again tomorrow!' });
+  aiCallsToday++;
+  next();
+}
+
+const chatLimit = rateLimit(60);
+const gradingLimit = rateLimit(15);
+const practiceSetLimit = rateLimit(15);
+const checkoutLimit = rateLimit(10);
+
+const isText = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+const isSide = (v) => v === 'Pro' || v === 'Con';
+const validMessages = (messages) => Array.isArray(messages) && messages.length > 0 && messages.length <= 20
+  && messages.every((m) => m && (m.role === 'user' || m.role === 'assistant') && isText(m.content, 10000));
 
 // Creates a Stripe Checkout session for the $4.99/mo Equalizer Pro
 // subscription. client_reference_id carries our own user id through to the
 // webhook above, since Stripe has no idea who our users are otherwise.
-app.post('/api/create-checkout-session', async (req, res) => {
-  const { userId, email } = req.body;
-  if (!userId) return res.status(400).json({ error: 'userId is required' });
-  if (!process.env.STRIPE_SECRET_KEY) return res.status(500).json({ error: 'Payments are not configured yet.' });
+app.post('/api/create-checkout-session', requireUser, checkoutLimit, async (req, res) => {
+  const { id: userId, email } = req.user;
+  const returnTo = ALLOWED_ORIGINS.includes(req.headers.origin) ? req.headers.origin : 'https://equalizer-app.com';
+  if (!stripe) return res.status(500).json({ error: 'Payments are not configured yet.' });
 
   try {
     const session = await stripe.checkout.sessions.create({
@@ -220,8 +299,8 @@ app.post('/api/create-checkout-session', async (req, res) => {
         },
         quantity: 1,
       }],
-      success_url: `${req.headers.origin || 'https://equalizer-app.com'}/?pro=success`,
-      cancel_url: `${req.headers.origin || 'https://equalizer-app.com'}/?pro=cancel`,
+      success_url: `${returnTo}/?pro=success`,
+      cancel_url: `${returnTo}/?pro=cancel`,
     });
     res.json({ url: session.url });
   } catch (err) {
@@ -268,10 +347,14 @@ Categories and what they mean here:
 
 Each question needs exactly 4 answer options ("opts"), a 0-indexed correct answer ("ans"), and a clear step-by-step explanation ("exp") of how to arrive at the correct answer. Make every question original -- never reuse a well-known textbook problem verbatim. Return exactly the requested number of questions as the requested JSON structure.`;
 
-app.post('/api/generate-practice-set', async (req, res) => {
-  const { userId, category, difficulty, count } = req.body;
-  if (!(await requirePro(userId))) return res.status(403).json({ error: 'Equalizer Pro required.' });
-  if (!category || !difficulty || !count) return res.status(400).json({ error: 'category, difficulty, and count are required' });
+async function proOnly(req, res, next) {
+  if (!(await requirePro(req.user.id))) return res.status(403).json({ error: 'Equalizer Pro required.' });
+  next();
+}
+
+app.post('/api/generate-practice-set', requireUser, proOnly, practiceSetLimit, aiDailyCap, async (req, res) => {
+  const { category, difficulty, count } = req.body ?? {};
+  if (!isText(category, 100) || !isText(difficulty, 100) || !count) return res.status(400).json({ error: 'category, difficulty, and count are required' });
   const n = Math.max(1, Math.min(20, Number(count) || 10));
 
   try {
@@ -293,10 +376,10 @@ app.post('/api/generate-practice-set', async (req, res) => {
   }
 });
 
-app.post('/api/chat', async (req, res) => {
-  const { messages } = req.body;
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: 'messages array is required' });
+app.post('/api/chat', requireUser, chatLimit, aiDailyCap, async (req, res) => {
+  const { messages } = req.body ?? {};
+  if (!validMessages(messages)) {
+    return res.status(400).json({ error: 'That message is empty or too long.' });
   }
 
   const contents = messages.map((m) => ({
@@ -317,10 +400,10 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-app.post('/api/debate-coach', async (req, res) => {
-  const { messages, resolution, side, difficulty, phase } = req.body;
-  if (!Array.isArray(messages) || messages.length === 0 || !resolution || !side) {
-    return res.status(400).json({ error: 'messages, resolution, and side are required' });
+app.post('/api/debate-coach', requireUser, chatLimit, aiDailyCap, async (req, res) => {
+  const { messages, resolution, side, difficulty, phase } = req.body ?? {};
+  if (!validMessages(messages) || !isText(resolution, 1000) || !isSide(side)) {
+    return res.status(400).json({ error: 'messages, resolution, and side are required, and must not be too long' });
   }
 
   const contents = messages.map((m) => ({
@@ -341,10 +424,10 @@ app.post('/api/debate-coach', async (req, res) => {
   }
 });
 
-app.post('/api/grade-debate', async (req, res) => {
-  const { messages, resolution, side } = req.body;
-  if (!Array.isArray(messages) || messages.length === 0 || !resolution || !side) {
-    return res.status(400).json({ error: 'messages, resolution, and side are required' });
+app.post('/api/grade-debate', requireUser, gradingLimit, aiDailyCap, async (req, res) => {
+  const { messages, resolution, side } = req.body ?? {};
+  if (!validMessages(messages) || !isText(resolution, 1000) || !isSide(side)) {
+    return res.status(400).json({ error: 'messages, resolution, and side are required, and must not be too long' });
   }
 
   const transcript = messages
@@ -374,10 +457,10 @@ app.post('/api/grade-debate', async (req, res) => {
   }
 });
 
-app.post('/api/grade-writing-assessment', async (req, res) => {
-  const { prompt, response: studentResponse } = req.body;
-  if (!prompt || !studentResponse || !studentResponse.trim()) {
-    return res.status(400).json({ error: 'prompt and response are required' });
+app.post('/api/grade-writing-assessment', requireUser, gradingLimit, aiDailyCap, async (req, res) => {
+  const { prompt, response: studentResponse } = req.body ?? {};
+  if (!isText(prompt, 10000) || !isText(studentResponse, 30000)) {
+    return res.status(400).json({ error: 'prompt and response are required, and must not be too long' });
   }
 
   try {
@@ -425,6 +508,14 @@ async function generateContentWithRetry(params, retries = 2) {
     }
   }
 }
+
+// Last resort for unexpected errors: log the details, never send them.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error('Unhandled error:', err);
+  res.status(status).json({ error: status === 500 ? 'Something went wrong. Try again in a moment!' : 'Invalid request.' });
+});
 
 const PORT = process.env.PORT || 8743;
 app.listen(PORT, () => console.log(`Equalizer server listening on http://localhost:${PORT}`));

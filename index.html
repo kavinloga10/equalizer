@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- Inline scripts/handlers are used throughout, so 'unsafe-inline' is needed; this still limits where code can load from and where data can be sent. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://equalizer-imi3.onrender.com https://xdsrpjsrtwqqppoxwsot.supabase.co wss://xdsrpjsrtwqqppoxwsot.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- GitHub Pages can't send anti-framing headers, so hide the page when another site embeds it. -->
+<script>if (window.top !== window.self) document.documentElement.style.display = 'none';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Equalizer — Level the Playing Field</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -45,7 +49,7 @@
     <h2>Create your account</h2>
     <div class="form-group">
       <label>Full name</label>
-      <input type="text" id="signup-name" placeholder="Alex Johnson">
+      <input type="text" id="signup-name" placeholder="Alex Johnson" maxlength="80">
     </div>
     <div class="form-group">
       <label>Email address</label>
@@ -653,7 +657,8 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Pinned on purpose: when changing the version, update the integrity hash and the CSP above too. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script>
 // Applied first, before anything else renders, to minimize theme flash.
 (function () {
@@ -695,6 +700,17 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 sb.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') document.getElementById('reset-password-modal').style.display = 'flex';
 });
+
+// Every backend call carries the login token; the server works out who the
+// user is from that, not from anything in the body.
+async function apiPost(path, body) {
+  const { data: { session } } = await sb.auth.getSession();
+  return fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+    body: JSON.stringify(body),
+  });
+}
 
 // ═══════════════════════════════════════════════════════
 //  STATE
@@ -800,11 +816,27 @@ async function saveProgress() {
   await sb.from('progress').update(progressToRow(progress)).eq('user_id', currentUser.id);
 }
 
+// With email confirmation on, there is no session at signup, so the profile
+// and progress rows are created the first time the user is actually signed in,
+// from the details they gave on the signup form.
+async function createProfile(user) {
+  const meta = user.user_metadata || {};
+  const name = String(meta.name || '').replace(/[<>]/g, '').trim().slice(0, 80) || 'Student';
+  const { error: progressError } = await sb.from('progress')
+    .upsert({ user_id: user.id, ...progressToRow(defaultProgress()) }, { onConflict: 'user_id', ignoreDuplicates: true });
+  if (progressError) return null;
+  const { data, error } = await sb.from('profiles')
+    .insert({ id: user.id, name, policy_accepted: meta.policy_accepted === true }).select().single();
+  return error ? null : data;
+}
+
 // Resolves the active Supabase session (if any) into currentUser/progress.
 async function loadUserSession() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return false;
-  const { data: profile } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
+  let { data: profile, error: profileLoadError } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (profileLoadError) return false;
+  if (!profile) profile = await createProfile(session.user);
   if (!profile) return false;
   currentUser = { id: session.user.id, name: profile.name, email: session.user.email, targetTest: profile.target_test, targetDate: profile.target_date, policyAccepted: !!profile.policy_accepted, isPro: !!profile.is_pro };
   progress = await loadProgress(session.user.id);
@@ -987,7 +1019,7 @@ function renderAdminOptions(opts = ['', '', '', ''], correctIndex = 0) {
   el.innerHTML = opts.map((val, i) => `
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
       <input type="radio" name="admin-correct" value="${i}" ${i === correctIndex ? 'checked' : ''} style="flex:0 0 auto;width:auto">
-      <input type="text" class="admin-opt-input" data-idx="${i}" value="${val.replace(/"/g, '&quot;')}" style="flex:1;width:auto;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:var(--radius);font-size:14px">
+      <input type="text" class="admin-opt-input" data-idx="${i}" value="${escapeHtml(val)}" style="flex:1;width:auto;padding:9px 12px;border:1.5px solid var(--gray-200);border-radius:var(--radius);font-size:14px">
     </div>`).join('');
 }
 
@@ -1092,8 +1124,8 @@ function renderAdminList() {
   document.getElementById('admin-question-list').innerHTML = pageItems.map(q => `
     <div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--gray-100)">
       <div style="flex:1">
-        <div style="font-size:12px;color:var(--gray-500);margin-bottom:4px">#${q.id} · ${q.subject.toUpperCase()} · ${q.cat}</div>
-        <div style="font-size:14px">${q.q}</div>
+        <div style="font-size:12px;color:var(--gray-500);margin-bottom:4px">#${q.id} · ${q.subject.toUpperCase()} · ${escapeHtml(q.cat)}</div>
+        <div style="font-size:14px">${escapeHtml(q.q)}</div>
       </div>
       <button class="btn btn-outline" onclick="editAdminQuestion(${q.id})">Edit</button>
       <button class="btn btn-outline" onclick="deleteAdminQuestion(${q.id})" style="color:var(--red);border-color:var(--red)">Delete</button>
@@ -1172,11 +1204,7 @@ async function submitWritingResponse() {
   btn.innerHTML = '<span class="spinner"></span> Grading...';
 
   try {
-    const res = await fetch(`${API_BASE}${WRITING_TEST_CONFIGS[currentWritingType].endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: currentWritingPrompt.text, response: text }),
-    });
+    const res = await apiPost(WRITING_TEST_CONFIGS[currentWritingType].endpoint, { prompt: currentWritingPrompt.text, response: text });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Grading failed');
     renderWritingResult(data);
@@ -1216,14 +1244,14 @@ function renderWritingResult(data) {
       <div style="display:flex;flex-direction:column;gap:8px">
         ${Object.entries(AOS_AET_INDICATOR_LABELS).map(([key, label]) => `
           <div style="display:flex;justify-content:space-between;padding:10px 14px;background:var(--gray-50);border-radius:8px;font-size:14px">
-            <span>${label}</span><strong>${data.indicatorScores[key] ?? 0}/2</strong>
+            <span>${label}</span><strong>${escapeHtml(data.indicatorScores[key] ?? 0)}/2</strong>
           </div>`).join('')}
       </div>
     </div>` : '';
 
   card.innerHTML = `
     <div style="text-align:center;margin-bottom:28px">
-      <div style="font-size:52px;font-weight:700;color:var(--blue)">${data.score}<span style="font-size:22px;color:var(--gray-400)">/${cfg.maxScore}</span></div>
+      <div style="font-size:52px;font-weight:700;color:var(--blue)">${escapeHtml(data.score)}<span style="font-size:22px;color:var(--gray-400)">/${cfg.maxScore}</span></div>
       <p style="color:var(--gray-600);max-width:520px;margin:12px auto 0">${formatChatText(data.summary)}</p>
     </div>
     ${indicatorRows}
@@ -1370,19 +1398,18 @@ async function doLogin() {
 }
 
 async function doSignup() {
-  const name = document.getElementById('signup-name').value;
+  const name = document.getElementById('signup-name').value.trim();
   const email = document.getElementById('signup-email').value;
   const password = document.getElementById('signup-pw').value;
   if (!name || !email || !password) { toast('Please fill in all fields.', 'error'); return; }
+  if (name.length > 80 || /[<>]/.test(name)) { toast('Please enter a name under 80 characters, without < or >.', 'error'); return; }
   if (!document.getElementById('signup-agree').checked) { toast('Please agree to the Terms & Privacy Policy to continue.', 'error'); return; }
-  const { data, error } = await sb.auth.signUp({ email, password });
+  const { data, error } = await sb.auth.signUp({
+    email, password,
+    options: { data: { name, policy_accepted: true }, emailRedirectTo: window.location.origin + window.location.pathname },
+  });
   if (error) { toast(error.message, 'error'); return; }
-  if (!data.session) { toast('Check your inbox to confirm your email, then sign in.', 'error'); return; }
-  const userId = data.user.id;
-  const { error: profileError } = await sb.from('profiles').insert({ id: userId, name, role: 'student', policy_accepted: true });
-  if (profileError) { toast(profileError.message, 'error'); return; }
-  const { error: progressError } = await sb.from('progress').insert({ user_id: userId, ...progressToRow(defaultProgress()) });
-  if (progressError) { toast(progressError.message, 'error'); return; }
+  if (!data.session) { toast('Check your inbox to confirm your email, then sign in.', 'success'); return; }
   const loaded = await loadUserSession();
   if (!loaded) { toast('Account created, but something went wrong loading your dashboard. Try signing in.', 'error'); return; }
   enterDashboard(true);
@@ -1599,11 +1626,11 @@ function renderQuestion() {
         <span class="q-number">Question ${currentQuestionIndex + 1} of ${totalCount}</span>
       </div>
       ${q.diagram ? `<div class="q-diagram">${q.diagram}</div>` : ''}
-      <div class="q-text">${q.q}</div>
+      <div class="q-text">${escapeHtml(q.q)}</div>
       <div class="options" id="options">
         ${q.opts.map((o,i) => `
           <button class="option-btn" onclick="selectOption(${i})">
-            <span class="option-letter">${letters[i]}</span> ${o}
+            <span class="option-letter">${letters[i]}</span> ${escapeHtml(o)}
           </button>
         `).join('')}
       </div>
@@ -1642,7 +1669,7 @@ function selectOption(chosen) {
 
   if (wasCorrect) {
     fb.className = 'feedback-box correct active';
-    fb.innerHTML = '✅ ' + exp;
+    fb.innerHTML = '✅ ' + escapeHtml(exp);
     practiceCorrect++;
     stats.correct++;
     progress.correctAnswers++;
@@ -1676,7 +1703,7 @@ function selectOption(chosen) {
 function showWrongFeedbackPanel(exp) {
   const panel = document.getElementById('wrong-feedback-panel');
   panel.innerHTML = `
-    <div>❌ Not quite. ${exp}</div>
+    <div>❌ Not quite. ${escapeHtml(exp)}</div>
     <div class="feedback-actions">
       <button class="btn btn-outline" onclick="askTutorAboutQuestion()">🤖 Ask Tutor</button>
     </div>`;
@@ -1748,14 +1775,10 @@ async function sendPracticeTutorMessage(presetText, contextMeta) {
   try {
     const messages = practiceTutorHistory.slice(-12).map(m => ({ role: m.role, content: m.content })); // keep last 12 for context
 
-    const res = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages })
-    });
+    const res = await apiPost('/api/chat', { messages });
 
     const data = await res.json();
-    const reply = data.reply || "I'm here to help! Could you rephrase your question?";
+    const reply = data.reply || data.error || "I'm here to help! Could you rephrase your question?";
     practiceTutorHistory.push({ role:'assistant', content: reply });
   } catch (err) {
     practiceTutorHistory.push({ role:'assistant', content: "I'm having trouble connecting right now. Try refreshing or check your internet connection!" });
@@ -1765,7 +1788,7 @@ async function sendPracticeTutorMessage(presetText, contextMeta) {
 }
 
 function escapeHtml(text) {
-  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  return String(text ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 function formatChatText(text) {
@@ -2184,16 +2207,12 @@ async function sendDebateMessage() {
   const typingId = appendTyping('debate-chat-messages');
   try {
     const messages = debateHistory.slice(-12);
-    const res = await fetch(`${API_BASE}/api/debate-coach`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages, resolution: debateResolution, side: debateSide, difficulty: debateDifficulty,
-        phase: DEBATE_PHASES[phaseAtSendTime].name,
-      }),
+    const res = await apiPost('/api/debate-coach', {
+      messages, resolution: debateResolution, side: debateSide, difficulty: debateDifficulty,
+      phase: DEBATE_PHASES[phaseAtSendTime].name,
     });
     const data = await res.json();
-    const reply = data.reply || "Let's keep going — could you say that a different way?";
+    const reply = data.reply || data.error || "Let's keep going — could you say that a different way?";
     removeTyping(typingId);
     appendMsg('ai', reply, 'debate-chat-messages');
     debateHistory.push({ role: 'assistant', content: reply });
@@ -2220,11 +2239,7 @@ async function endDebateRound() {
 
   try {
     const messages = debateHistory.slice(-20);
-    const res = await fetch(`${API_BASE}/api/grade-debate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages, resolution: debateResolution, side: debateSide }),
-    });
+    const res = await apiPost('/api/grade-debate', { messages, resolution: debateResolution, side: debateSide });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Grading failed');
     renderDebateScorecard(data);
@@ -2253,7 +2268,7 @@ function renderDebateScorecard(data) {
   card.style.display = 'block';
   card.innerHTML = `
     <div style="text-align:center;margin-bottom:24px">
-      <div style="font-size:48px;font-weight:700;color:var(--blue)">${data.score}<span style="font-size:20px;color:var(--gray-400)">/10</span></div>
+      <div style="font-size:48px;font-weight:700;color:var(--blue)">${escapeHtml(data.score)}<span style="font-size:20px;color:var(--gray-400)">/10</span></div>
       <p style="color:var(--gray-600);max-width:520px;margin:10px auto 0">${formatChatText(data.summary)}</p>
     </div>
     <div style="margin-bottom:18px">
@@ -2297,9 +2312,9 @@ function renderDebateRoundHistory() {
   el.innerHTML = debateRoundHistory.map(r => `
     <div style="padding:8px 10px;border:1.5px solid var(--gray-200);border-radius:8px">
       <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:2px">
-        <span>${r.side} · ${r.difficulty}</span><span style="color:var(--blue)">${r.score}/10</span>
+        <span>${escapeHtml(r.side)} · ${escapeHtml(r.difficulty)}</span><span style="color:var(--blue)">${escapeHtml(r.score)}/10</span>
       </div>
-      <div style="font-size:11px;color:var(--gray-500);line-height:1.4">${r.resolution}</div>
+      <div style="font-size:11px;color:var(--gray-500);line-height:1.4">${escapeHtml(r.resolution)}</div>
       <div style="font-size:10px;color:var(--gray-400);margin-top:2px">${new Date(r.date).toLocaleDateString()}</div>
     </div>`).join('');
 }
@@ -2359,11 +2374,7 @@ async function startProCheckout() {
   btn.disabled = true;
   btn.textContent = 'Redirecting…';
   try {
-    const res = await fetch(`${API_BASE}/api/create-checkout-session`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id, email: currentUser.email }),
-    });
+    const res = await apiPost('/api/create-checkout-session', {});
     const data = await res.json();
     if (!res.ok || !data.url) throw new Error(data.error || 'Checkout failed');
     window.location.href = data.url;
@@ -2424,13 +2435,9 @@ async function sendProTutorMessage() {
 
   try {
     const messages = proTutorHistory.slice(-12).map(m => ({ role: m.role, content: m.content }));
-    const res = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages }),
-    });
+    const res = await apiPost('/api/chat', { messages });
     const data = await res.json();
-    const reply = data.reply || "I'm here to help! Could you rephrase your question?";
+    const reply = data.reply || data.error || "I'm here to help! Could you rephrase your question?";
     proTutorHistory.push({ role: 'assistant', content: reply });
   } catch (err) {
     proTutorHistory.push({ role: 'assistant', content: "I'm having trouble connecting right now. Try again in a moment!" });
@@ -2453,11 +2460,7 @@ async function generateCustomPracticeSet() {
   document.getElementById('pro-gen-results').style.display = 'none';
 
   try {
-    const res = await fetch(`${API_BASE}/api/generate-practice-set`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUser.id, category, difficulty, count }),
-    });
+    const res = await apiPost('/api/generate-practice-set', { category, difficulty, count });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Generation failed');
     customPracticeQuestions = data.questions || [];
@@ -2480,11 +2483,11 @@ function renderCustomPracticeQuestion() {
       <span class="q-badge acl">✨ AI-generated</span>
       <span class="q-number">Question ${customPracticeIndex + 1} of ${customPracticeQuestions.length}</span>
     </div>
-    <div class="q-text">${q.q}</div>
+    <div class="q-text">${escapeHtml(q.q)}</div>
     <div class="options" id="pro-gen-options">
       ${q.opts.map((o, i) => `
         <button class="option-btn" onclick="selectCustomPracticeOption(${i})">
-          <span class="option-letter">${letters[i]}</span> ${o}
+          <span class="option-letter">${letters[i]}</span> ${escapeHtml(o)}
         </button>
       `).join('')}
     </div>
@@ -2504,7 +2507,7 @@ function selectCustomPracticeOption(chosen) {
   const fb = document.getElementById('pro-gen-feedback');
   const wasCorrect = chosen === q.ans;
   fb.className = 'feedback-box ' + (wasCorrect ? 'correct active' : 'wrong active');
-  fb.innerHTML = (wasCorrect ? '✅ ' : '❌ ') + q.exp;
+  fb.innerHTML = (wasCorrect ? '✅ ' : '❌ ') + escapeHtml(q.exp);
 }
 
 function proGenPrev() {
@@ -2552,9 +2555,9 @@ function renderQuizQuestion() {
     <div class="question-card">
       <div class="q-meta"><span class="q-badge ${q.subject}" style="background:${badgeColors[q.subject]}">${q.subject.toUpperCase()}</span></div>
       ${q.diagram ? `<div class="q-diagram">${q.diagram}</div>` : ''}
-      <div class="q-text">${q.q}</div>
+      <div class="q-text">${escapeHtml(q.q)}</div>
       <div class="options" id="quiz-options">
-        ${q.opts.map((o,i) => `<button class="option-btn ${selected === i ? 'selected' : ''}" onclick="selectQuizOption(${i})">${letters[i]}. ${o}</button>`).join('')}
+        ${q.opts.map((o,i) => `<button class="option-btn ${selected === i ? 'selected' : ''}" onclick="selectQuizOption(${i})">${letters[i]}. ${escapeHtml(o)}</button>`).join('')}
       </div>
     </div>`;
   document.getElementById('quiz-prev-btn').disabled = quizState.current === 0;
@@ -2725,7 +2728,7 @@ async function refreshLeaderboard() {
 
 function getBoardWithYou() {
   const realStudents = leaderboardCache
-    .filter(p => !currentUser || p.user_id !== currentUser.id)
+    .filter(p => !currentUser || !(p.is_you || p.user_id === currentUser.id)) // is_you: migrations_v21.sql; user_id: before it
     .map(p => ({ name: p.name, school: '', pts: p.points, badge: '🎖️' }));
   const you = { name: (currentUser ? currentUser.name.split(' ')[0] : 'Alex') + ' ★ YOU', school: 'Your School', pts: progress.points, badge: '🎖️', isYou: true };
   return realStudents
@@ -2762,9 +2765,9 @@ function renderHomeStats() {
   if (activityContainer) {
     activityContainer.innerHTML = progress.recentActivity.map(a => `
       <div class="activity-item">
-        <div class="act-icon" style="background:${a.bg}">${a.icon}</div>
-        <div class="act-info"><strong>${a.label}</strong><span>${a.time}</span></div>
-        <div class="act-score">${a.score}</div>
+        <div class="act-icon" style="background:${escapeHtml(a.bg)}">${escapeHtml(a.icon)}</div>
+        <div class="act-info"><strong>${escapeHtml(a.label)}</strong><span>${escapeHtml(a.time)}</span></div>
+        <div class="act-score">${escapeHtml(a.score)}</div>
       </div>`).join('') || '<p style="color:var(--gray-400);font-size:14px">No activity yet — try a practice question or mock test!</p>';
   }
 
@@ -2899,7 +2902,7 @@ async function renderLeaderboard() {
     <div class="lb-row ${p.isYou ? 'you' : ''}">
       <div class="lb-rank ${i===0?'gold':i===1?'silver':i===2?'bronze':''}">${rankIcons[i] || (i+1)}</div>
       <div class="lb-badge">${p.isYou ? '⭐' : ''}</div>
-      <div style="flex:1"><div class="lb-name">${p.name}</div><div class="lb-school">${p.school}</div></div>
+      <div style="flex:1"><div class="lb-name">${escapeHtml(p.name)}</div><div class="lb-school">${escapeHtml(p.school)}</div></div>
       <div class="lb-score">${p.pts.toLocaleString()} pts</div>
     </div>`).join('');
 

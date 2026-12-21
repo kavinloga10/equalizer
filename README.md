@@ -37,7 +37,7 @@ Create a `.env` file (see `.env.example`):
 GEMINI_API_KEY=your-key-here
 ```
 
-Then run the schema in `supabase/schema.sql` (and every `supabase/migrations_v*.sql` file, in order) via your Supabase project's SQL editor, and set `SUPABASE_URL` / `SUPABASE_ANON_KEY` in `index.html` to match your own project.
+Then run the schema in `supabase/schema.sql` (and every `supabase/migrations_v*.sql` file, in order) via your Supabase project's SQL editor, and set `SUPABASE_URL` / `SUPABASE_ANON_KEY` in `index.html` (and `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` in `server.js`, plus the Supabase address in the Content-Security-Policy tag at the top of `index.html`) to match your own project.
 
 ```bash
 npm start

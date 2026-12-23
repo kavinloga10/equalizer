@@ -7,7 +7,21 @@
 <!-- GitHub Pages can't send anti-framing headers, so hide the page when another site embeds it. -->
 <script>if (window.top !== window.self) document.documentElement.style.display = 'none';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Equalizer — Level the Playing Field</title>
+<title>Equalizer — Free AOS/AET Prep and Student Internships</title>
+<meta name="description" content="Free practice for the Academies of Loudoun (AOS/AET) admissions test, plus internships, jobs and competitions for high schoolers.">
+<link rel="canonical" href="https://equalizer-app.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Equalizer">
+<meta property="og:url" content="https://equalizer-app.com/">
+<meta property="og:title" content="Equalizer: free AOS/AET prep and student internships">
+<meta property="og:description" content="Free practice for the Academies of Loudoun admissions test, plus internships, jobs and competitions for high schoolers.">
+<meta property="og:image" content="https://equalizer-app.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Equalizer. Free AOS/AET prep, plus internships for high schoolers.">
+<meta name="twitter:card" content="summary_large_image">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -18,26 +32,36 @@
 <div class="landing-brand">
   <div class="auth-logo">Equalizer</div>
   <div class="auth-tagline">Level the Playing Field.</div>
-  <div class="student-count-badge" id="student-count-badge" style="display:none">🎓 <strong id="student-count-value">0</strong> students helped so far</div>
+  <h1 class="landing-title">Free AOS/AET prep, plus internships for high schoolers.</h1>
+  <ul class="landing-points">
+    <li><span aria-hidden="true">📝</span><div><strong>Practice for the Academies of Loudoun test.</strong> Math, logic and spatial questions with explanations, plus timed mock tests.</div></li>
+    <li><span aria-hidden="true">🎒</span><div><strong>Find internships and jobs.</strong> Pick your grade and see what you can apply for.</div></li>
+    <li><span aria-hidden="true">💙</span><div><strong>Built by a student.</strong> All the core test prep is free.</div></li>
+  </ul>
+  <button class="btn btn-primary btn-lg landing-cta" type="button" onclick="showPage('auth')">Sign up free</button>
+  <div class="student-count-badge" id="student-count-badge" style="display:none">🎓 <strong id="student-count-value">0</strong> students signed up so far</div>
 </div>
-<div class="auth-card">
-  <div id="auth-notice" role="status" style="display:none;margin-bottom:20px;padding:14px 16px;background:var(--gray-100);color:var(--gray-700);border-radius:var(--radius);font-size:14px;line-height:1.5">
+<div class="landing-side">
+<form class="auth-card" onsubmit="event.preventDefault(); doLogin()">
+  <h2>Sign in</h2>
+  <div id="auth-notice" role="status" style="display:none;margin:12px 0 20px;padding:14px 16px;background:var(--gray-100);color:var(--gray-700);border-radius:var(--radius);font-size:14px;line-height:1.5">
     <div id="auth-notice-text"></div>
-    <button class="btn btn-outline" id="resend-confirm-btn" style="margin-top:10px;padding:6px 14px;font-size:13px" onclick="resendConfirmation()">Resend confirmation email</button>
+    <button class="btn btn-outline" id="resend-confirm-btn" type="button" style="margin-top:10px;padding:6px 14px;font-size:13px" onclick="resendConfirmation()">Resend confirmation email</button>
   </div>
   <div class="form-group">
-    <label>Email address</label>
-    <input type="email" id="login-email" placeholder="you@example.com">
+    <label for="login-email">Email address</label>
+    <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email">
   </div>
   <div class="form-group">
-    <label>Password</label>
-    <input type="password" id="login-pw" placeholder="••••••••">
+    <label for="login-pw">Password</label>
+    <input type="password" id="login-pw" placeholder="••••••••" autocomplete="current-password">
   </div>
   <div class="auth-forgot"><a onclick="showForgotPassword()">Forgot password?</a></div>
-  <button class="auth-submit" onclick="doLogin()">Sign in</button>
+  <button class="auth-submit" type="submit">Sign in</button>
   <div class="auth-switch">Don't have an account? <a onclick="showPage('auth')">Sign up free</a></div>
+</form>
+<div class="auth-about-link"><a onclick="showAboutModal()">About Equalizer</a> · <a href="policy.html">Terms &amp; Privacy</a></div>
 </div>
-<div class="auth-about-link"><a onclick="showAboutModal()">About Equalizer</a></div>
 </div><!-- end landing -->
 
 <!-- ═══════════════════════════════ AUTH ═══════════════════════════════ -->
@@ -49,27 +73,27 @@
   <div class="auth-logo">Equalizer</div>
 
   <!-- Signup form -->
-  <div id="auth-signup-form">
+  <form id="auth-signup-form" onsubmit="event.preventDefault(); doSignup()">
     <h2>Create your account</h2>
     <div class="form-group">
-      <label>Full name</label>
-      <input type="text" id="signup-name" placeholder="Alex Johnson" maxlength="80">
+      <label for="signup-name">Full name</label>
+      <input type="text" id="signup-name" autocomplete="name" placeholder="Alex Johnson" maxlength="80">
     </div>
     <div class="form-group">
-      <label>Email address</label>
-      <input type="email" id="signup-email" placeholder="you@example.com">
+      <label for="signup-email">Email address</label>
+      <input type="email" id="signup-email" autocomplete="email" placeholder="you@example.com">
     </div>
     <div class="form-group">
-      <label>Password</label>
-      <input type="password" id="signup-pw" placeholder="Create a password">
+      <label for="signup-pw">Password</label>
+      <input type="password" id="signup-pw" autocomplete="new-password" placeholder="At least 6 characters">
     </div>
     <div class="form-group" style="display:flex;align-items:flex-start;gap:8px">
       <input type="checkbox" id="signup-agree" style="width:auto;margin-top:3px">
       <label for="signup-agree" style="font-size:13px;font-weight:400;color:var(--gray-600)">I agree to the <a href="policy.html" target="_blank" style="color:var(--blue)">Terms &amp; Privacy Policy</a></label>
     </div>
-    <button class="auth-submit" onclick="doSignup()">Create account</button>
+    <button class="auth-submit" id="signup-btn" type="submit">Create account</button>
     <div class="auth-switch">Already have an account? <a onclick="showPage('landing')">Sign in</a></div>
-  </div>
+  </form>
 </div>
 </div>
 
@@ -130,7 +154,7 @@
     </div>
     <div class="practice-tutor-current" id="practice-tutor-current"></div>
     <div class="chat-input-bar" id="practice-tutor-input-bar">
-      <textarea class="chat-input" id="practice-tutor-input" placeholder="Ask a follow-up…" rows="1" onkeydown="handlePracticeTutorKey(event)"></textarea>
+      <textarea class="chat-input" id="practice-tutor-input" aria-label="Ask the AI tutor" placeholder="Ask a follow-up…" rows="1" onkeydown="handlePracticeTutorKey(event)"></textarea>
       <button class="mic-btn" id="practice-tutor-mic" onclick="toggleVoiceInput('practice-tutor-input','practice-tutor-mic')" title="Speak instead of typing">🎤</button>
       <button class="send-btn" onclick="sendPracticeTutorMessage()" title="Send">➤</button>
     </div>
@@ -149,7 +173,7 @@
       <div class="kpi"><div class="kpi-label">Questions answered</div><div class="kpi-value" id="kpi-questions">0</div><div class="kpi-sub" id="kpi-questions-sub">↑ 0 this week</div></div>
       <div class="kpi"><div class="kpi-label">Overall accuracy</div><div class="kpi-value" id="kpi-accuracy">0%</div><div class="kpi-sub" id="kpi-accuracy-sub">Based on 0 questions</div></div>
       <div class="kpi"><div class="kpi-label">Study hours</div><div class="kpi-value" id="kpi-hours">0h</div><div class="kpi-sub" id="kpi-hours-sub">↑ 0h this week</div></div>
-      <div class="kpi"><div class="kpi-label">Mock test rank</div><div class="kpi-value">#<span id="kpi-rank">-</span></div><div class="kpi-sub" id="kpi-rank-sub">-</div></div>
+      <div class="kpi"><div class="kpi-label">Leaderboard rank</div><div class="kpi-value" id="kpi-rank">–</div><div class="kpi-sub" id="kpi-rank-sub">-</div></div>
     </div>
     <div class="two-col">
       <div class="panel-card">
@@ -170,13 +194,13 @@
       <button class="subj-btn" onclick="setReviewMode(this)">🔁 Review</button>
     </div>
     <div class="subject-picker" id="practice-filters" style="margin-top:-16px">
-      <select id="practice-category-select" onchange="setPracticeCategory(this.value)" style="padding:8px 14px;border-radius:99px;border:2px solid var(--gray-200);background:var(--white);color:var(--gray-700);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600">
+      <select id="practice-category-select" aria-label="Question category" onchange="setPracticeCategory(this.value)" style="padding:8px 14px;border-radius:99px;border:2px solid var(--gray-200);background:var(--white);color:var(--gray-700);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600">
         <option value="">All categories</option>
         <option value="Math/Quant">📐 Math/Quant</option>
         <option value="Logic/Reasoning">🧩 Logic/Reasoning</option>
         <option value="Spatial/Geometric">📏 Spatial/Geometric</option>
       </select>
-      <select id="practice-size-select" onchange="setPracticeSize(this.value)" style="padding:8px 14px;border-radius:99px;border:2px solid var(--gray-200);background:var(--white);color:var(--gray-700);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600">
+      <select id="practice-size-select" aria-label="Number of questions" onchange="setPracticeSize(this.value)" style="padding:8px 14px;border-radius:99px;border:2px solid var(--gray-200);background:var(--white);color:var(--gray-700);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600">
         <option value="10">10 questions</option>
         <option value="15">15 questions</option>
         <option value="25" selected>25 questions</option>
@@ -272,7 +296,7 @@
     </div>
     <div class="panel-card" style="margin-bottom:24px">
       <h3>🧩 Logic/Reasoning strategies</h3>
-      <ul style="font-size:14px;color:var(--gray-700);line-height:2;padding-left:18px;columns:2;column-gap:32px">
+      <ul style="font-size:14px;color:var(--gray-700);line-height:2;padding-left:18px;columns:260px 2;column-gap:32px">
         <li>Eliminate answers you know are wrong before picking one you think is right.</li>
         <li>For ordering/scheduling puzzles, sketch the sequence out — don't try to hold it in your head.</li>
         <li>Separate the claim from the reasoning: what's being concluded vs. why.</li>
@@ -348,7 +372,7 @@
       </div>
     </div>
     <div class="panel-card">
-      <h3 style="margin-bottom:20px">Top Students — This Month</h3>
+      <h3 style="margin-bottom:20px">Top Students — All Time</h3>
       <div id="leaderboard-list"></div>
     </div>
   </div>
@@ -501,7 +525,7 @@
         <h3 style="margin-bottom:16px">🤖 AI Tutor</h3>
         <div class="practice-tutor-current" id="pro-tutor-current" style="min-height:160px;max-height:400px;padding:0 0 14px"></div>
         <div class="chat-input-bar" id="pro-tutor-input-bar">
-          <textarea class="chat-input" id="pro-tutor-input" placeholder="Ask about anything you're studying…" rows="1" onkeydown="handleProTutorKey(event)"></textarea>
+          <textarea class="chat-input" id="pro-tutor-input" aria-label="Ask the AI tutor" placeholder="Ask about anything you're studying…" rows="1" onkeydown="handleProTutorKey(event)"></textarea>
           <button class="mic-btn" id="pro-tutor-mic" onclick="toggleVoiceInput('pro-tutor-input','pro-tutor-mic')" title="Speak instead of typing">🎤</button>
           <button class="send-btn" onclick="sendProTutorMessage()" title="Send">➤</button>
         </div>
@@ -600,8 +624,8 @@
     <h2 style="margin-bottom:8px">Reset your password</h2>
     <p style="color:var(--gray-500);font-size:14px;margin-bottom:20px">Enter your email and we'll send you a link to reset your password.</p>
     <div class="form-group">
-      <label>Email address</label>
-      <input type="email" id="forgot-email" placeholder="you@example.com">
+      <label for="forgot-email">Email address</label>
+      <input type="email" id="forgot-email" autocomplete="email" placeholder="you@example.com">
     </div>
     <div style="display:flex;gap:12px;margin-top:8px">
       <button class="btn btn-outline" onclick="hideForgotPassword()" style="flex:1">Cancel</button>
@@ -615,8 +639,8 @@
     <h2 style="margin-bottom:8px">Choose a new password</h2>
     <p style="color:var(--gray-500);font-size:14px;margin-bottom:20px">You clicked a password reset link. Enter a new password below.</p>
     <div class="form-group">
-      <label>New password</label>
-      <input type="password" id="reset-pw" placeholder="Create a new password">
+      <label for="reset-pw">New password</label>
+      <input type="password" id="reset-pw" autocomplete="new-password" placeholder="Create a new password">
     </div>
     <button class="auth-submit" onclick="submitPasswordReset()">Update password</button>
   </div>
@@ -832,14 +856,23 @@ async function updateProfile(fields) {
   return !error;
 }
 
+// YYYY-MM-DD on the student's own calendar, not UTC, which rolls over in the
+// early evening in Virginia.
+function dayKey(daysAgo = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return dayKey();
 }
 
 function touchStreak() {
   const today = todayKey();
-  if (progress.lastActiveDate === today) return;
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  // Later than today: saved in the evening back when days were counted in UTC.
+  if (progress.lastActiveDate >= today) return;
+  const yesterday = dayKey(1);
   progress.streak = (progress.lastActiveDate === yesterday) ? progress.streak + 1 : 1;
   progress.lastActiveDate = today;
   progress.dailyActivity[today] = (progress.dailyActivity[today] || 0);
@@ -861,14 +894,25 @@ function logStudyMinutes(minutes) {
 function sumLastNDays(obj, n) {
   let total = 0;
   for (let i = 0; i < n; i++) {
-    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const d = dayKey(i);
     total += obj[d] || 0;
   }
   return total;
 }
 
+function timeAgo(at) {
+  if (!at) return 'Earlier'; // saved before activity had a time
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  if (minutes < 2) return 'Just now';
+  if (minutes < 60) return `${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
+
 function logActivity(icon, bg, label, score) {
-  progress.recentActivity.unshift({ icon, bg, label, time:'Just now', score });
+  progress.recentActivity.unshift({ icon, bg, label, at: Date.now(), score });
   progress.recentActivity = progress.recentActivity.slice(0, 6);
 }
 
@@ -975,6 +1019,7 @@ function renderBankFreshness(rows) {
   if (!timestamps.length) return;
   const latest = new Date(Math.max(...timestamps.map(t => new Date(t).getTime())));
   const days = Math.floor((Date.now() - latest) / 86400000);
+  if (days > 30) return;
   const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
   el.textContent = `🔄 Question bank last refreshed ${when}`;
 }
@@ -1361,7 +1406,7 @@ function closeMobileSidebar() {
 //  AUTH
 // ═══════════════════════════════════════════════════════
 async function doLogin() {
-  const email = document.getElementById('login-email').value;
+  const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-pw').value;
   if (!email || !password) { toast('Please enter your email and password.', 'error'); return; }
   const { error } = await sb.auth.signInWithPassword({ email, password });
@@ -1406,17 +1451,33 @@ async function resendConfirmation() {
 
 async function doSignup() {
   const name = document.getElementById('signup-name').value.trim();
-  const email = document.getElementById('signup-email').value;
+  const email = document.getElementById('signup-email').value.trim();
   const password = document.getElementById('signup-pw').value;
   if (!name || !email || !password) { toast('Please fill in all fields.', 'error'); return; }
   if (name.length > 80 || /[<>]/.test(name)) { toast('Please enter a name under 80 characters, without < or >.', 'error'); return; }
   if (!document.getElementById('signup-agree').checked) { toast('Please agree to the Terms & Privacy Policy to continue.', 'error'); return; }
+  const btn = document.getElementById('signup-btn');
+  btn.disabled = true;
+  btn.textContent = 'Creating your account…';
   const { data, error } = await sb.auth.signUp({
     email, password,
     options: { data: { name, policy_accepted: true }, emailRedirectTo: window.location.origin + window.location.pathname },
   });
-  if (error) { toast(error.message, 'error'); return; }
-  if (!data.session) { toast('Check your inbox to confirm your email, then sign in.', 'success'); return; }
+  btn.disabled = false;
+  btn.textContent = 'Create account';
+  if (error) {
+    toast(error.code === 'over_email_send_rate_limit' ? 'Lots of people are signing up right now. Please try again in an hour.' : error.message, 'error');
+    return;
+  }
+  if (!data.session) {
+    // Supabase answers the same way when the email already has an account.
+    document.getElementById('signup-pw').value = '';
+    document.getElementById('login-email').value = email;
+    showPage('landing');
+    showAuthNotice(`One more step: open the email we sent to ${email} and click the link, then sign in here. It can take a few minutes, so check your spam folder too. Already had an account? Just sign in.`);
+    document.getElementById('auth-notice').scrollIntoView({ block: 'center' });
+    return;
+  }
   const loaded = await loadUserSession();
   if (!loaded) { toast('Account created, but something went wrong loading your dashboard. Try signing in.', 'error'); return; }
   enterDashboard(true);
@@ -1425,7 +1486,7 @@ async function doSignup() {
 function enterDashboard(showToast) {
   showPage('dashboard');
   const firstName = currentUser.name.split(' ')[0];
-  document.getElementById('user-display-name').textContent = firstName + '.';
+  document.getElementById('user-display-name').textContent = firstName;
   document.getElementById('greeting-text').textContent = getGreeting() + ', ' + firstName + '! 👋';
   const adminNavItem = document.getElementById('admin-nav-item');
   if (adminNavItem) adminNavItem.style.display = isAdmin() ? 'flex' : 'none';
@@ -2423,6 +2484,9 @@ async function loadOpportunities() {
   const page = oppPage + 1;
   more.hidden = true;
   if (page === 1) status.textContent = 'Loading internships…';
+  const slow = setTimeout(() => {
+    if (request === oppRequest) status.textContent = 'Still loading. The first search of the day can take up to a minute.';
+  }, 5000);
   try {
     const params = new URLSearchParams({ q: document.getElementById('opp-q').value.trim(), where: document.getElementById('opp-where').value, field: oppFilter('field'), page });
     const res = await apiGet(`/api/opportunities?${params}`);
@@ -2441,6 +2505,8 @@ async function loadOpportunities() {
     status.textContent = err.message && !(err instanceof TypeError || err instanceof SyntaxError)
       ? err.message : "Internships aren't loading right now. Try again in a few minutes!";
     more.hidden = page === 1;
+  } finally {
+    clearTimeout(slow);
   }
 }
 
@@ -2528,13 +2594,15 @@ function submitQuizConfirm() {
 
 function startTimer() {
   if (quizTimer) clearInterval(quizTimer);
+  const el = document.getElementById('quiz-timer');
+  const show = () => {
+    el.textContent = `⏱️ ${Math.floor(timerSeconds / 60)}:${String(timerSeconds % 60).padStart(2, '0')}`;
+    el.classList.toggle('warning', timerSeconds <= 60);
+  };
+  show();
   quizTimer = setInterval(() => {
     timerSeconds--;
-    const min = Math.floor(timerSeconds / 60);
-    const sec = timerSeconds % 60;
-    const el = document.getElementById('quiz-timer');
-    el.textContent = `⏱️ ${min}:${sec.toString().padStart(2,'0')}`;
-    if (timerSeconds <= 60) el.classList.add('warning');
+    show();
     if (timerSeconds <= 0) endTest();
   }, 1000);
 }
@@ -2591,10 +2659,15 @@ function endTest() {
       <p style="color:var(--gray-500);font-size:14px;margin-bottom:32px">${pct >= 80 ? 'You\'re ready for the next challenge!' : 'Review the questions you missed, and ask the AI Tutor about any of them.'}</p>
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
         <button class="btn btn-primary btn-lg" onclick="backToTests()">Try another test</button>
-        <button class="btn btn-outline btn-lg" onclick="showPanel('practice', document.querySelector('.sidebar-item[onclick*=\'practice\']')); setReviewMode(document.querySelector('.subj-btn[onclick*=\'setReviewMode\']'))">Review missed questions</button>
+        <button class="btn btn-outline btn-lg" onclick="reviewMissedQuestions()">Review missed questions</button>
       </div>
     </div>`;
   quizState = null;
+}
+
+function reviewMissedQuestions() {
+  showPanel('practice', document.querySelector('.sidebar-item[onclick*="practice"]'));
+  setReviewMode(document.querySelector('.subj-btn[onclick*="setReviewMode"]'));
 }
 
 function backToTests() {
@@ -2650,7 +2723,7 @@ function buildHeatmap() {
   container.innerHTML = '';
   const levels = ['','l1','l2','l3','l4','l5'];
   for (let i = 34; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const d = dayKey(i);
     const count = progress.dailyActivity[d] || 0;
     const level = count === 0 ? '' : levels[Math.min(5, Math.ceil(count / 3))];
     const div = document.createElement('div');
@@ -2671,7 +2744,7 @@ function getBoardWithYou() {
   const realStudents = leaderboardCache
     .filter(p => !currentUser || !(p.is_you || p.user_id === currentUser.id)) // is_you: migrations_v21.sql; user_id: before it
     .map(p => ({ name: p.name, school: '', pts: p.points, badge: '🎖️' }));
-  const you = { name: (currentUser ? currentUser.name.split(' ')[0] : 'Alex') + ' ★ YOU', school: 'Your School', pts: progress.points, badge: '🎖️', isYou: true };
+  const you = { name: (currentUser ? currentUser.name.split(' ')[0] : 'Alex') + ' ★ YOU', school: '', pts: progress.points, badge: '🎖️', isYou: true };
   return realStudents
     .concat([you])
     .sort((a, b) => b.pts - a.pts);
@@ -2695,10 +2768,10 @@ function renderHomeStats() {
   if (progress.questionsAnswered > 0) {
     const board = getBoardWithYou();
     const rank = board.findIndex(p => p.isYou) + 1;
-    if (rankEl) rankEl.textContent = rank;
+    if (rankEl) rankEl.textContent = '#' + rank;
     if (rankSubEl) rankSubEl.textContent = `Top ${Math.max(1, Math.round((rank / board.length) * 100))}%`;
   } else {
-    if (rankEl) rankEl.textContent = '-';
+    if (rankEl) rankEl.textContent = '–';
     if (rankSubEl) rankSubEl.textContent = 'Not ranked yet';
   }
 
@@ -2707,9 +2780,9 @@ function renderHomeStats() {
     activityContainer.innerHTML = progress.recentActivity.map(a => `
       <div class="activity-item">
         <div class="act-icon" style="background:${escapeHtml(a.bg)}">${escapeHtml(a.icon)}</div>
-        <div class="act-info"><strong>${escapeHtml(a.label)}</strong><span>${escapeHtml(a.time)}</span></div>
+        <div class="act-info"><strong>${escapeHtml(a.label)}</strong><span>${timeAgo(a.at)}</span></div>
         <div class="act-score">${escapeHtml(a.score)}</div>
-      </div>`).join('') || '<p style="color:var(--gray-400);font-size:14px">No activity yet — try a practice question or mock test!</p>';
+      </div>`).join('') || '<p style="color:var(--gray-400);font-size:14px">Finish a practice set or a mock test and it shows up here.</p>';
   }
 
   const masteryHome = el('subject-mastery-home');
@@ -2734,7 +2807,11 @@ function renderHomeBanners() {
   let html = '';
 
   const todayCount = progress.dailyActivity[todayKey()] || 0;
-  if (progress.streak > 0 && todayCount === 0) {
+  if (!progress.questionsAnswered) {
+    html += `<div class="home-banner start"><strong>New here? Start with one of these.</strong>
+      <div><button class="btn btn-primary" type="button" onclick="document.querySelector('#testprep-nav .sidebar-item:nth-child(2)').click()">📝 Try a practice question</button>
+      <button class="btn btn-outline" type="button" onclick="setAppMode('opportunities')">🎒 Find internships and jobs</button></div></div>`;
+  } else if (progress.streak > 0 && todayCount === 0) {
     html += `<div class="home-banner risk">🔥 Don't lose your ${progress.streak}-day streak — answer a question today!</div>`;
   }
 
@@ -2750,10 +2827,21 @@ function renderHomeBanners() {
   el.innerHTML = html;
 }
 
+// Accepts 1/31/2027 or 2027-01-31 and returns 2027-01-31, or null if it isn't a real date.
+function parseTestDate(text) {
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  const iso = us ? `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : text;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const d = new Date(iso + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().startsWith(iso) ? iso : null;
+}
+
 async function showTargetDatePrompt() {
-  const date = prompt('ACL (AOS/AET) test date (YYYY-MM-DD):', currentUser.targetDate || '');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) return;
-  await updateProfile({ target_test: 'acl', target_date: date.trim() });
+  const typed = prompt('When is your ACL (AOS/AET) test? Type it like 1/31/2027:', currentUser.targetDate || '');
+  if (!typed) return;
+  const date = parseTestDate(typed.trim());
+  if (!date) { toast('Type the date like 1/31/2027.', 'error'); return; }
+  await updateProfile({ target_test: 'acl', target_date: date });
   renderHomeBanners();
 }
 
@@ -2913,8 +3001,22 @@ function hideAboutModal() {
   document.getElementById('about-modal').style.display = 'none';
 }
 
+// Click-only links (menu items, "Forgot password?") should work from a keyboard too.
+function makeLinksKeyboardFriendly() {
+  document.querySelectorAll('a[onclick]:not([href])').forEach(a => {
+    a.setAttribute('role', 'button');
+    a.tabIndex = 0;
+    a.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.click(); }
+    });
+  });
+}
+
 // Init
 document.addEventListener('DOMContentLoaded', async () => {
+  makeLinksKeyboardFriendly();
+  // The server sleeps when nobody is using it. Wake it now so it's ready by the time it's needed.
+  if (API_BASE) fetch(`${API_BASE}/favicon.svg`, { mode: 'no-cors' }).catch(() => {});
   // Transcripts the removed Debate Coach left in this browser.
   for (const k of ['chat', 'resolutions', 'round_history', 'settings']) {
     try { localStorage.removeItem('equalizer_debate_' + k); } catch (e) {}

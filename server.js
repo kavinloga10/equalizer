@@ -186,7 +186,7 @@ app.use(express.json({ limit: '200kb' }));
 
 // Only these files are public. Never serve the whole folder: it also holds
 // server code, SQL, and anything else that happens to be deployed.
-const PUBLIC_FILES = { '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css', '/policy.html': 'policy.html' };
+const PUBLIC_FILES = { '/': 'index.html', '/index.html': 'index.html', '/styles.css': 'styles.css', '/policy.html': 'policy.html', '/favicon.svg': 'favicon.svg', '/apple-touch-icon.png': 'apple-touch-icon.png', '/og.png': 'og.png' };
 for (const [route, file] of Object.entries(PUBLIC_FILES)) {
   app.get(route, (req, res) => res.sendFile(path.join(__dirname, file)));
 }

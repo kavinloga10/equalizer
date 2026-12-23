@@ -590,13 +590,22 @@ body { font-family:'DM Sans',sans-serif; background:var(--gray-50); color:var(--
 /* ── OPPORTUNITIES ── */
 .opp-heading { font-size:20px; margin-bottom:4px; }
 .opp-sub { font-size:14px; color:var(--gray-600); line-height:1.6; margin-bottom:16px; max-width:720px; }
+.opp-tabs { display:none; }
+.opp-tabs button { flex:1 1 auto; padding:10px 6px; white-space:nowrap; border:none; border-radius:99px; background:transparent; color:var(--gray-600); font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.opp-tabs button.active { background:var(--blue); color:#fff; }
+.opp-tabs button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+@media(max-width:768px) {
+  .opp-tabs { display:flex; gap:4px; padding:4px; margin-bottom:16px; border-radius:99px; background:var(--gray-100); }
+}
 .opp-finder { margin-bottom:36px; }
+.opp-finder label[hidden] { display:none; }
 .opp-finder-row { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; margin-top:14px; }
 .opp-finder label { flex:1 1 190px; font-size:13px; font-weight:600; color:var(--gray-700); }
 .opp-finder select { display:block; width:100%; margin-top:6px; }
 .opp-finder .btn, .opp-search .btn { border-radius:99px; }
 .opp-later { font-size:14px; line-height:1.6; color:var(--gray-600); margin:-20px 0 40px; }
 .opp-grade-note { font-size:14px; line-height:1.6; padding:12px 16px; margin:8px 0 12px; border-radius:var(--radius); background:var(--blue-light); color:#1e3a8a; }
+.opp-grade-note a { color:inherit; }
 .opp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:16px; margin-bottom:40px; }
 .opp-card { display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.55; color:var(--gray-700); }
 .opp-card h3 { margin:0; color:var(--gray-900); }

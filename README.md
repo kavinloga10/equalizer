@@ -10,7 +10,7 @@
 - **Mock Tests** — full-length, timed tests that mirror the real exam format.
 - **AI Tutor** — when you miss a question, a docked chat panel opens scoped to that exact question (not a generic chatbot) and walks you through the reasoning, step by step.
 - **Writing Assessment** — an essay-writing practice test graded against an official, publicly released admissions rubric.
-- **Opportunities** — checked programs that take high schoolers, plus a live, searchable feed of 2,000+ internships (mostly college-level), from [Summer 2027 Internships](https://github.com/vanshb03/Summer2027-Internships) (MIT).
+- **Opportunities** — tabs for high school internships, jobs that hire teens, and competitions, plus a searchable feed of 1,000+ company internships (mostly college-level) whose links are checked every six hours, from [Summer 2027 Internships](https://github.com/vanshb03/Summer2027-Internships) (MIT).
 - **Formula Bank, Progress tracking, Leaderboard, Daily streaks** — the usual study-habit scaffolding.
 - **Equalizer Pro** (optional, $4.99/mo) — ask the AI Tutor anything, anytime (up to 200 messages an hour), and AI-generated custom practice sets. Core test prep above is free for every student, always; Pro only adds extras on top, it never gates admissions prep itself.
 
@@ -54,7 +54,9 @@ The optional Pro subscription tier needs three more environment variables (`STRI
 index.html              The entire frontend: markup, styles hook, and all client-side JS
 styles.css              All styling
 server.js               Express backend: Gemini proxy endpoints, Stripe checkout + webhook
-opportunities.js         Loads and searches the live internship feed
+opportunities.js         Serves and searches the checked internship list
+link-check.js            Decides whether a job posting is really still open
+scripts/                 update-listings.js, run by the check-links GitHub Action
 supabase/schema.sql      Base database schema
 supabase/migrations_*.sql  Sequential schema changes, run in order
 policy.html              Terms & Privacy Policy

@@ -1,0 +1,35 @@
+name: Check internship links
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: check-links
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: listings
+          path: out
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/update-listings.js out/listings.json 50
+      # One commit, replaced each time, so the branch never grows.
+      - name: Publish
+        working-directory: out
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add listings.json
+          git commit --amend -m "Checked internship links"
+          git push --force origin HEAD:listings

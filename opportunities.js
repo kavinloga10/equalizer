@@ -1,8 +1,10 @@
 // Internship listings from vanshb03/Summer2027-Internships (MIT licensed, see
-// policy.html for credit). Kept in memory and refreshed every few hours, so
-// closed roles drop off without anyone editing a list by hand.
-const FEED_URL = 'https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json';
-const REFRESH_MS = 6 * 60 * 60 * 1000;
+// policy.html for credit). scripts/update-listings.js checks every link a few
+// times a day and publishes only the postings that are really open; this
+// module serves that checked list from memory.
+const CHECKED_URL = 'https://raw.githubusercontent.com/kavinloga10/equalizer/listings/listings.json';
+const MAX_CHECK_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const REFRESH_MS = 60 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
 const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 export const PAGE_SIZE = 20;
@@ -23,7 +25,6 @@ export const FIELDS = {
   business: /business|financ|marketing|\bsales|accounting|product manage|consult|(?<!machine learning )operations|supply|human resources|\bhr\b|strategy|econom|trading|project manage|program manage|\brisk\b|audit/i,
   design: /\bux\b|\bui\b|graphic|product design|creative|animation|video game|game design/i,
 };
-const RESEARCH = /research/i;
 
 export const isLocal = (location) => LOCAL.test(location) && !NOT_LOCAL.test(location);
 
@@ -56,13 +57,12 @@ export function cleanListings(raw, now = Date.now()) {
   return listings.sort((a, b) => b.posted - a.posted);
 }
 
-export function searchListings(listings, { q = '', where = 'all', field = '', research = false, page = 1 } = {}) {
+export function searchListings(listings, { q = '', where = 'all', field = '', page = 1 } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = listings.filter((l) => {
     if (where === 'local' && !l.locations.some(isLocal)) return false;
     if (where === 'remote' && !l.locations.some((x) => REMOTE.test(x))) return false;
     if (field && !FIELDS[field].test(l.title)) return false;
-    if (research && !RESEARCH.test(l.title)) return false;
     if (!words.length) return true;
     const text = [l.title, l.company, ...l.locations].join(' ').toLowerCase();
     return words.every((w) => text.includes(w));
@@ -75,17 +75,24 @@ let listings = null;
 let nextFetchAt = 0;
 let inFlight = null;
 
+// Drops anything not confirmed open recently, so if the checker ever stops
+// running the page empties out instead of filling with dead links.
+export function readChecked(data, now = Date.now()) {
+  if (!Array.isArray(data?.listings)) throw new Error('Checked listings are not a list');
+  return data.listings.filter((l) => /^https:\/\//.test(l.url) && now - l.checked < MAX_CHECK_AGE_MS && now - l.posted < MAX_AGE_MS);
+}
+
 async function refresh() {
   try {
-    const res = await fetch(FEED_URL, { signal: AbortSignal.timeout(20000) });
-    if (!res.ok) throw new Error(`Internship feed answered ${res.status}`);
-    const fresh = cleanListings(await res.json());
-    if (!fresh.length) throw new Error('Internship feed has no current listings');
+    const res = await fetch(CHECKED_URL, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`Checked listings answered ${res.status}`);
+    const fresh = readChecked(await res.json());
+    if (!fresh.length) throw new Error('No recently checked listings');
     listings = fresh;
     nextFetchAt = Date.now() + REFRESH_MS;
   } catch (err) {
     nextFetchAt = Date.now() + RETRY_MS;
-    console.error('Internship feed error:', err.message);
+    console.error('Internship listings error:', err.message);
   }
 }
 

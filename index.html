@@ -93,7 +93,10 @@
     <a class="sidebar-item" id="admin-nav-item" style="display:none" onclick="showPanel('admin',this)"><span class="icon">⚙️</span> Admin</a>
   </nav>
   <nav class="sidebar-nav" id="opportunities-nav" style="display:none">
-    <a class="sidebar-item" data-panel="opportunities" onclick="showPanel('opportunities',this)"><span class="icon">💼</span> Find Internships</a>
+    <a class="sidebar-item" data-panel="opportunities" data-opp="internship" onclick="showPanel('opportunities',this)"><span class="icon">🎒</span> High School Internships</a>
+    <a class="sidebar-item" data-panel="opportunities" data-opp="job" onclick="showPanel('opportunities',this)"><span class="icon">💵</span> Jobs</a>
+    <a class="sidebar-item" data-panel="opportunities" data-opp="more" onclick="showPanel('opportunities',this)"><span class="icon">🏆</span> Competitions &amp; More</a>
+    <a class="sidebar-item" data-panel="opportunities" data-opp="college" onclick="showPanel('opportunities',this)"><span class="icon">🎓</span> College Internships</a>
   </nav>
   <div class="sidebar-bottom">
     <a class="sidebar-item" onclick="doLogout()"><span class="icon">🚪</span> Sign out</a>
@@ -352,10 +355,17 @@
 
   <!-- OPPORTUNITIES -->
   <div class="dash-panel" id="panel-opportunities">
+    <!-- Phones hide the sidebar, so they get the same tabs here. -->
+    <div class="opp-tabs">
+      <button type="button" data-tab="internship" onclick="showOppTab('internship')">High School</button>
+      <button type="button" data-tab="job" onclick="showOppTab('job')">Jobs</button>
+      <button type="button" data-tab="more" onclick="showOppTab('more')">More</button>
+      <button type="button" data-tab="college" onclick="showOppTab('college')">College</button>
+    </div>
     <div class="panel-card opp-finder">
       <h2 class="opp-heading">Find what fits you</h2>
       <div class="opp-finder-row">
-        <label>What grade are you in?
+        <label id="opp-grade-label">What grade are you in?
           <select id="opp-grade" onchange="applyOppFilters()">
             <option value="">Any grade</option>
             <option value="9">9th grade</option>
@@ -365,7 +375,7 @@
             <option value="13">College</option>
           </select>
         </label>
-        <label>What are you into?
+        <label id="opp-field-label">What are you into?
           <select id="opp-field" onchange="applyOppFilters()">
             <option value="">Anything</option>
             <option value="coding">💻 Coding</option>
@@ -380,11 +390,16 @@
             <option value="community">🤝 Helping my community</option>
           </select>
         </label>
-        <label>What are you looking for?
+        <label id="opp-pay-label">Paid or free?
+          <select id="opp-pay" onchange="applyOppFilters()">
+            <option value="">Either</option>
+            <option value="paid">💵 Paid (you earn money)</option>
+            <option value="free">🆓 Free (no cost to you)</option>
+          </select>
+        </label>
+        <label id="opp-kind-label">What are you looking for?
           <select id="opp-kind" onchange="applyOppFilters()">
             <option value="">Anything</option>
-            <option value="internship">Internship or job</option>
-            <option value="research">Research</option>
             <option value="competition">Competition</option>
             <option value="volunteer">Volunteering</option>
           </select>
@@ -393,16 +408,18 @@
       </div>
     </div>
 
-    <h2 class="opp-heading">Programs for students</h2>
-    <p class="opp-sub">Open to high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you apply.</p>
+    <section id="opp-programs">
+    <h2 class="opp-heading" id="opp-tab-title"></h2>
+    <p class="opp-sub" id="opp-tab-sub"></p>
+    <p class="opp-grade-note" id="opp-job-note" hidden><strong>14 or 15?</strong> Virginia requires an Employment Certificate before your first day. Get the job offer first, then <a href="https://doli.virginia.gov/programs/labor-law/youth-employment/" target="_blank" rel="noopener noreferrer">apply online with a parent</a>. A real job never asks you to pay to get hired.</p>
     <p class="opp-status" id="opp-teen-status" role="status"></p>
     <div class="opp-grid" id="opp-teen"></div>
     <p class="opp-later" id="opp-later" hidden></p>
+    </section>
 
     <section id="opp-listings">
-    <h2 class="opp-heading">Company internships</h2>
-    <p class="opp-grade-note" id="opp-grade-note" hidden></p>
-    <p class="opp-sub">Live listings from company career sites. <strong>Most of these are for college students</strong>, and mostly in tech. Use them to see what's out there and what skills to build, and check the age and grade rules on each page.</p>
+    <h2 class="opp-heading">College internships</h2>
+    <p class="opp-sub">Live listings from company career sites. <strong>Nearly all of these want college students</strong>, and most are in tech. In high school, use them to see what's out there and what skills to build. We check every link a few times a day and only show the ones we can confirm are still open.</p>
     <form class="opp-search" onsubmit="event.preventDefault(); searchOpportunities()">
       <input type="search" id="opp-q" maxlength="80" placeholder="Job, company, or city" aria-label="Search internships">
       <select id="opp-where" onchange="searchOpportunities()" aria-label="Location">
@@ -417,7 +434,7 @@
     <div class="opp-list" id="opp-results"></div>
     <div style="text-align:center;margin-top:16px"><button class="btn btn-outline" id="opp-more" onclick="loadOpportunities()" hidden>Show more</button></div>
     </section>
-    <p class="opp-credit">Listings come from the open-source <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener noreferrer">Summer 2027 Internships</a> list. Equalizer doesn't run or vouch for any of these programs.</p>
+    <p class="opp-credit">College listings come from the open-source <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener noreferrer">Summer 2027 Internships</a> list. Equalizer doesn't run or vouch for any of these programs.</p>
   </div>
 
   <!-- PRO -->
@@ -1326,7 +1343,7 @@ function showPanel(id, el) {
   if (id === 'leaderboard') renderLeaderboard();
   if (id === 'admin') renderAdminList();
   if (id === 'pro') renderProPanel();
-  if (id === 'opportunities') openOpportunities();
+  if (id === 'opportunities') openOpportunities(el?.dataset.opp ?? 'internship');
   closeMobileSidebar();
 }
 
@@ -2066,27 +2083,72 @@ function proGenNext() {
 // ═══════════════════════════════════════════════════════
 // Every fact here was read on the linked official page. deadline is the last
 // moment to apply; once it passes the card shows as closed on its own.
-// grades: which of the finder's grades (9 to 12, 13 = college) can take part. fields and kinds match the
-// option values in the finder. Programs without a published deadline say how
+// grades: which of the finder's grades (9 to 12, 13 = college) can take part.
+// fields match the finder's option values. kinds decide the tab: internship,
+// job, or competition/volunteer. money (internships only): 'paid' if it pays
+// the student, 'free' if there is nothing to pay, both if both are true, and
+// left out when it varies. Programs without a published deadline say how
 // joining works in when.
 const STUDENT_PROGRAMS = [
   {
+    name: 'Smithsonian Natural History Museum Internship', where: 'Washington, DC', when: 'Opens mid-January 2027', cost: '$3,500 stipend',
+    grades: [9, 10, 11], fields: ['science', 'writing', 'community'], kinds: ['internship'], money: ['paid', 'free'],
+    about: 'Work behind the scenes at the museum, June 22 to August 6, 2027. The first week is online, then Tuesday to Friday in person, with lunch included. Metro cards are available if you ask.',
+    who: 'Grades 9 to 11, ages 14 to 18, living close enough to commute from DC, Maryland or Virginia.',
+    url: 'https://naturalhistory.si.edu/education/youth-programs/high-school-internship-program',
+  },
+  {
+    name: 'George Mason Aspiring Scientists (ASSIP)', where: 'George Mason University or remote', deadline: '2027-02-12T23:59:00-05:00', cost: 'Costs $1,344 + $25 to apply',
+    grades: [9, 10, 11, 12, 13], fields: ['science', 'coding', 'ai', 'cyber', 'engineering', 'math'], kinds: ['internship'], money: [],
+    about: 'Eight weeks of real research with a professor, June 17 to August 11, 2027, for 3 college credits. Topics include cybersecurity, AI and biology. You pay tuition only if you accept a spot, and fees can be waived if you get free or reduced lunch.',
+    who: 'Ages 15 and up by June 17, 2027. Wet labs are 16 and up.',
+    url: 'https://science.gmu.edu/assip',
+  },
+  {
+    name: 'Army STEM Internships', where: 'Army and university labs across the U.S.', when: 'Applications opening soon', cost: 'Paid stipend',
+    grades: [9, 10, 11, 12, 13], fields: ['science', 'engineering', 'cyber'], kinds: ['internship'], money: ['paid', 'free'],
+    about: 'Do research with a mentor in areas like cybersecurity, biology and materials science. It is very competitive, and each lab lists its own rules.',
+    who: 'High school students in grades 9 to 12, and college students. Check each lab for age and citizenship rules.',
+    url: 'https://armystem.us/internships',
+  },
+  {
+    name: 'Seaside Sustainability Virtual Internship', where: 'Online', when: 'Apply any time', cost: 'Unpaid',
+    grades: [9, 10, 11, 12, 13], fields: ['science', 'community', 'business', 'writing'], kinds: ['internship'], money: ['free'],
+    about: 'Help an ocean conservation nonprofit with projects like research, writing and marketing. It is a big commitment: at least 15 hours a week for 5 months, on your own schedule.',
+    who: 'High school students and up. No experience needed.',
+    url: 'https://www.seasidesustainability.org/internships',
+  },
+  {
+    name: 'Loudoun Schools Internship List', where: 'Loudoun County, VA', when: 'Contact each business',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['internship'],
+    about: 'Local businesses that told Loudoun high schools they take interns, such as Spring House Farm (14+), Salon Khouri (15+) and The Ballpark Loudoun (16+). Email them to ask what is open.',
+    who: 'Ages 14 and up, depending on the business.',
+    url: 'https://sites.google.com/lcps.org/virtual-job-fair/home/internships',
+  },
+  {
+    name: 'Janelia Research Campus Internship', where: 'Ashburn, VA', deadline: '2027-01-13T23:59:00-05:00', cost: 'Paid',
+    grades: [10, 11, 12], fields: ['science', 'coding', 'ai', 'math'], kinds: ['internship'], money: ['paid', 'free'],
+    about: 'Seven weeks of full-time biology and computer science research, June 21 to August 6, 2027. LCPS students apply through their school, so ask your science teacher now.',
+    who: 'Loudoun County students who are 16 or older by the internship and know Python or Matlab.',
+    url: 'https://www.janelia.org/you-janelia/students-and-postdocs/high-school-internship-program',
+  },
+  {
     name: 'NIST Summer High School Internship Program (SHIP)', where: 'Gaithersburg, MD', deadline: '2027-02-09T23:59:00-05:00', cost: 'Unpaid',
-    grades: [11, 12], fields: ['science', 'engineering', 'coding', 'ai', 'math'], kinds: ['internship', 'research'],
+    grades: [11, 12], fields: ['science', 'engineering', 'coding', 'ai', 'math'], kinds: ['internship'], money: ['free'],
     about: 'Seven weeks of hands-on research at a national science lab, June 21 to August 6, 2027.',
     who: 'Juniors and seniors with a 3.0+ unweighted GPA. U.S. citizens who live within 50 miles.',
     url: 'https://www.nist.gov/ship',
   },
   {
-    name: 'Stanford Medicine Summer Research Program (SIMR)', where: 'Stanford, CA', deadline: '2027-02-22T23:59:00-08:00',
-    grades: [11, 12], fields: ['science'], kinds: ['research'],
-    about: 'Eight weeks of medical research with Stanford scientists, June 7 to July 29, 2027. Heavily favors Bay Area students.',
+    name: 'Stanford Medicine Summer Research Program (SIMR)', where: 'Stanford, CA', deadline: '2027-02-22T23:59:00-08:00', cost: 'Stipend, $55 to apply',
+    grades: [11, 12], fields: ['science'], kinds: ['internship'], money: ['paid'],
+    about: 'Eight weeks of medical research with Stanford scientists, June 7 to July 29, 2027. Heavily favors Bay Area students. You can ask for the application fee to be waived.',
     who: 'Juniors and seniors who are 16+ by June 7, 2027. U.S. citizens or permanent residents.',
     url: 'https://simr.stanford.edu/',
   },
   {
     name: 'NASA OSTEM Internships', where: 'NASA centers', deadline: '2027-03-01T23:59:00-05:00', cost: 'Paid',
-    grades: [12, 13], fields: ['engineering', 'science', 'coding'], kinds: ['internship'],
+    grades: [12, 13], fields: ['engineering', 'science', 'coding'], kinds: ['internship'], money: ['paid', 'free'],
     about: 'Work on real NASA projects with a mentor. The summer session runs 10 weeks.',
     who: 'College students, and graduating seniors who are 18 by the start date. U.S. citizens.',
     url: 'https://www.nasa.gov/learning-resources/internship-programs/',
@@ -2114,28 +2176,84 @@ const STUDENT_PROGRAMS = [
   },
   {
     name: 'Northern Virginia High School Cybersecurity Internship (CCI)', where: 'Northern Virginia', when: '2027 dates not posted', cost: '$2,650 stipend',
-    grades: [11, 12], fields: ['cyber'], kinds: ['internship'],
+    grades: [11, 12], fields: ['cyber'], kinds: ['internship'], money: ['paid', 'free'],
     about: 'A two-week skills bootcamp, then five weeks with a cybersecurity company. Last cycle took applications from November to January, so email novacci@gmu.edu now to ask about 2027.',
     who: 'Ages 17+ who will be high school seniors or first-year college students next fall.',
     url: 'https://cyberinitiative.org/about/regional-structure/northern-virginia-node/workforce-development/high-school-internship.html',
   },
   {
+    name: 'Summer Recreation Aide, Outdoor Pools', where: 'Loudoun County pools', deadline: '2026-12-31T23:59:00-05:00', cost: '$17.30+ an hour',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'Help run a county pool from May to September 2027, including the front desk and snack bar. Mornings, evenings and weekends.',
+    who: 'Anyone who has finished 8th grade. The county runs a background check.',
+    url: 'https://www.governmentjobs.com/careers/loudoun?keywords=summer%20recreation%20aide',
+  },
+  {
+    name: 'Summer Lifeguard I', where: 'Loudoun County pools', deadline: '2026-12-30T23:59:00-05:00', cost: '$17.90+ an hour',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'Watch over swimmers at a county pool. You need Red Cross lifeguard certification, or can earn it within 30 days of being hired.',
+    who: 'Ages 15 and up. The county runs a background check.',
+    url: 'https://www.governmentjobs.com/careers/loudoun?keywords=summer%20lifeguard',
+  },
+  {
+    name: 'Summer Camp Leader', where: 'Loudoun County recreation centers', deadline: '2027-01-01T23:59:00-05:00', cost: 'Paid hourly',
+    grades: [11, 12], fields: [], kinds: ['job'],
+    about: 'Lead games and activities for kids at a county summer camp.',
+    who: 'Students who have finished 10th grade may be hired at a lower pay level until they graduate. Experience with kids is expected.',
+    url: 'https://www.governmentjobs.com/careers/loudoun?keywords=summer%20camp%20leader',
+  },
+  {
+    name: 'Virginia State Parks Youth Conservation Corps', where: 'Virginia state parks', deadline: '2027-03-19T17:00:00-04:00', cost: '$750 for two weeks',
+    grades: [9, 10, 11], fields: [], kinds: ['job'],
+    about: 'Live at a state park with a crew and work outdoors. Sessions are June 20 to July 3 and July 11 to 24, 2027. Applications open January 1 and need two references.',
+    who: 'Ages 14 to 17, and still in high school next fall.',
+    url: 'https://www.dcr.virginia.gov/state-parks/ycc-crewmember',
+  },
+  {
+    name: 'NOVA Parks Waterparks', where: 'Northern Virginia, including Volcano Island in Sterling', when: 'Hiring now', cost: 'Paid',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'Seasonal waterpark jobs with free uniforms and training.',
+    who: 'Attendants 14+, lifeguards 15+, cooks 16+.',
+    url: 'https://www.novaparks.com/waterparks/waterpark-employment',
+  },
+  {
+    name: 'Loudoun Schools Teen Job List', where: 'Loudoun County, VA', when: 'Updated by LCPS', cost: 'Many employers',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'A list of local summer and part-time jobs put together by Loudoun high schools, sorted into 14+, 15+, 16+ and 18+.',
+    who: 'Ages 14 and up, depending on the job.',
+    url: 'https://sites.google.com/lcps.org/virtual-job-fair/home',
+  },
+  {
+    name: 'Wegmans', where: 'Stores in Northern Virginia and beyond', when: 'Check your store', cost: 'Paid hourly',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'Part-time grocery store jobs scheduled around school, like cashier or customer service. Each posting lists its own minimum age.',
+    who: 'Ages 15 and up. Some jobs are 16+ or 18+.',
+    url: 'https://jobs.wegmans.com/en/best-first-jobs-high-school-students-wegmans',
+  },
+  {
+    name: 'National Park Service Youth Conservation Corps', where: 'National parks', when: 'Opens late January or February', cost: 'Minimum wage or more',
+    grades: [9, 10, 11, 12], fields: [], kinds: ['job'],
+    about: 'Build trails, restore habitat and care for parks for 8 to 10 weeks in summer. The list of parks for 2027 comes out when applications open.',
+    who: 'Ages 15 to 18, U.S. permanent residents or citizens who can get to the park every day.',
+    url: 'https://www.nps.gov/subjects/youthprograms/ycc.htm',
+  },
+  {
     name: 'NSA High School Work Study', where: 'Near NSA in Maryland or its field sites', when: 'Opens September 1', cost: 'Paid',
-    grades: [11], fields: ['cyber', 'coding', 'engineering', 'business'], kinds: ['internship'],
+    grades: [11], fields: ['cyber', 'coding', 'engineering', 'business'], kinds: ['job'],
     about: 'Work part-time at the National Security Agency during senior year. Jobs vary by site and include computer and engineering technology and office administration.',
     who: 'Juniors who live close to a site and will be in a school-sponsored work program as seniors. You apply in the fall of junior year.',
     url: 'https://www.nsa.gov/Careers/Student-Programs/',
   },
   {
     name: 'NSA Stokes Scholarship', where: 'NSA headquarters, Maryland', when: 'Opens September 1', cost: 'Paid + up to $30,000 a year for tuition',
-    grades: [12], fields: ['cyber', 'coding', 'ai', 'engineering', 'math'], kinds: ['internship'],
+    grades: [12], fields: ['cyber', 'coding', 'ai', 'engineering', 'math'], kinds: ['internship'], money: ['paid', 'free'],
     about: 'Paid summer work at NSA plus money for college. In return you agree to work there after graduating for at least 1.5 times as long as you studied.',
     who: 'High school seniors planning a major like cybersecurity, computer science or math. You apply in the fall of senior year.',
     url: 'https://www.nsa.gov/Careers/Student-Programs/',
   },
   {
     name: 'National History Day', where: 'Your school, then regionals', when: 'Ask a teacher',
-    grades: [9, 10, 11, 12], fields: ['writing'], kinds: ['competition', 'research'],
+    grades: [9, 10, 11, 12], fields: ['writing'], kinds: ['competition'],
     about: 'Research a history topic and enter your project. The 2027 theme is Innovation in History.',
     who: 'Grades 6 to 12. Projects start at your school.',
     url: 'https://nhd.org/en/contest/',
@@ -2177,7 +2295,7 @@ const STUDENT_PROGRAMS = [
   },
   {
     name: 'Navy Science & Engineering Apprenticeship (SEAP)', where: 'Navy labs', deadline: '2026-12-02T23:59:00-05:00', cost: '$4,000 stipend',
-    grades: [10, 11, 12], fields: ['science', 'engineering', 'coding'], kinds: ['internship', 'research'],
+    grades: [10, 11, 12], fields: ['science', 'engineering', 'coding'], kinds: ['internship'], money: ['paid', 'free'],
     about: 'Eight summer weeks doing research in a Navy lab.',
     who: 'High schoolers who finished 9th grade and are 16+ by the start date. U.S. citizens.',
     url: 'https://www.navalsteminterns.us/seap/',
@@ -2190,15 +2308,35 @@ let oppRequest = 0;
 
 // Stays in this browser: the grade is never sent to the server.
 const OPP_FILTERS_KEY = 'equalizer_opp_filters';
-const OPP_FILTERS = ['grade', 'field', 'kind'];
+const OPP_FILTERS = ['grade', 'field', 'pay', 'kind'];
 const oppFilter = (name) => document.getElementById('opp-' + name).value;
 
-function openOpportunities() {
-  if (oppReady) {
-    // Coming back after a failed load: try again.
-    if (!oppPage && !document.getElementById('opp-listings').hidden) searchOpportunities();
-    return;
-  }
+const OPP_TABS = {
+  internship: { title: 'High school internships', kinds: ['internship'], noun: 'internship', who: 'Who can apply', sub: 'Open to high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you apply.' },
+  job: { title: 'Jobs that hire teens', kinds: ['job'], noun: 'job', who: 'Who can apply', sub: 'Summer and part-time jobs, mostly near Loudoun County. We checked each one on its official site in December 2026. Openings change fast, so check there before you count on one.' },
+  more: { title: 'Competitions and volunteering', kinds: ['competition', 'volunteer'], noun: 'program', who: 'Who can join', sub: 'Open to high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you sign up.' },
+  college: { title: '', sub: '' },
+};
+let oppTab = 'internship';
+
+const showOppTab = (tab) => showPanel('opportunities', document.querySelector(`.sidebar-item[data-opp="${tab}"]`));
+
+function openOpportunities(tab) {
+  oppTab = tab;
+  document.querySelectorAll('.opp-tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  });
+  document.getElementById('opp-tab-title').textContent = OPP_TABS[tab].title;
+  document.getElementById('opp-tab-sub').textContent = OPP_TABS[tab].sub;
+  // Most teen jobs go by age, not interests.
+  document.getElementById('opp-field-label').hidden = tab === 'job';
+  document.getElementById('opp-grade-label').hidden = tab === 'college';
+  // Every teen job pays, and the college feed doesn't say.
+  document.getElementById('opp-pay-label').hidden = tab !== 'internship';
+  document.getElementById('opp-kind-label').hidden = tab !== 'more';
+  document.getElementById('opp-job-note').hidden = tab !== 'job';
+  if (oppReady) return applyOppFilters();
   oppReady = true;
   try {
     const saved = JSON.parse(localStorage.getItem(OPP_FILTERS_KEY)) || {};
@@ -2213,18 +2351,21 @@ function openOpportunities() {
 function applyOppFilters() {
   const saved = Object.fromEntries(OPP_FILTERS.map(name => [name, oppFilter(name)]));
   try { localStorage.setItem(OPP_FILTERS_KEY, JSON.stringify(saved)); } catch (e) {}
-  document.getElementById('opp-clear').hidden = !Object.values(saved).some(Boolean);
-  renderStudentPrograms();
-
-  // Company listings are all internships, and the feed is too tech-focused to
-  // have anything real for the last two.
-  const showListings = !['competition', 'volunteer'].includes(saved.kind) && !['writing', 'community'].includes(saved.field);
-  document.getElementById('opp-listings').hidden = !showListings;
-  const note = document.getElementById('opp-grade-note');
-  note.hidden = !saved.grade || Number(saved.grade) > 12;
-  note.textContent = `You picked ${gradeName(saved.grade)}. Nearly all of these want college students, so treat them as a look ahead rather than places to apply now.`;
-  if (showListings) searchOpportunities();
-  else oppRequest++; // drop any search still loading
+  document.getElementById('opp-clear').hidden = !((oppTab !== 'college' && saved.grade) || (oppTab !== 'job' && saved.field) || (oppTab === 'internship' && saved.pay) || (oppTab === 'more' && saved.kind));
+  const college = oppTab === 'college';
+  if (!college) renderStudentPrograms();
+  document.getElementById('opp-programs').hidden = college;
+  document.getElementById('opp-listings').hidden = !college;
+  if (!college) { oppRequest++; return; } // drop any search still loading
+  // The company feed is too tech-focused to have anything real for these two.
+  if (['writing', 'community'].includes(saved.field)) {
+    oppRequest++;
+    document.getElementById('opp-results').innerHTML = '';
+    document.getElementById('opp-more').hidden = true;
+    document.getElementById('opp-status').textContent = 'This list has nothing for that interest. Try another one.';
+    return;
+  }
+  searchOpportunities();
 }
 
 function clearOppFilters() {
@@ -2238,14 +2379,16 @@ function renderStudentPrograms() {
   const now = Date.now();
   const isClosed = (p) => !!p.deadline && Date.parse(p.deadline) < now;
   const grade = Number(oppFilter('grade'));
-  const field = oppFilter('field');
-  const kind = oppFilter('kind');
-  const fits = STUDENT_PROGRAMS.filter(p => (!field || p.fields.includes(field)) && (!kind || p.kinds.includes(kind)));
+  const { kinds, noun, who } = OPP_TABS[oppTab];
+  const field = oppTab === 'job' ? '' : oppFilter('field');
+  const pay = oppTab === 'internship' ? oppFilter('pay') : '';
+  const kind = oppTab === 'more' ? oppFilter('kind') : '';
+  const fits = STUDENT_PROGRAMS.filter(p => p.kinds.some(k => kind ? k === kind : kinds.includes(k)) && (!field || p.fields.includes(field)) && (!pay || p.money?.includes(pay)));
   const matches = fits.filter(p => !grade || p.grades.includes(grade)).sort((a, b) => isClosed(a) - isClosed(b));
   const later = grade ? fits.filter(p => p.grades[0] > grade).sort((a, b) => a.grades[0] - b.grades[0]) : [];
 
   document.getElementById('opp-teen-status').textContent = matches.length
-    ? `${matches.length} program${matches.length === 1 ? '' : 's'}${grade ? ` for ${gradeName(grade)}` : ''}`
+    ? `${matches.length} ${noun}${matches.length === 1 ? '' : 's'}${grade ? ` for ${gradeName(grade)}` : ''}`
     : 'Nothing here fits yet. Try changing one of your answers to "Anything".';
   const laterEl = document.getElementById('opp-later');
   laterEl.hidden = !later.length;
@@ -2261,7 +2404,7 @@ function renderStudentPrograms() {
         <h3>${escapeHtml(p.name)}</h3>
         <p class="opp-meta">📍 ${escapeHtml(p.where)}</p>
         <p>${escapeHtml(p.about)}</p>
-        <p><strong>Who can join:</strong> ${escapeHtml(p.who)}</p>
+        <p><strong>${who}:</strong> ${escapeHtml(p.who)}</p>
         <a class="btn btn-outline" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Official site ↗</a>
       </div>`;
   }).join('');
@@ -2281,7 +2424,7 @@ async function loadOpportunities() {
   more.hidden = true;
   if (page === 1) status.textContent = 'Loading internships…';
   try {
-    const params = new URLSearchParams({ q: document.getElementById('opp-q').value.trim(), where: document.getElementById('opp-where').value, field: oppFilter('field'), research: oppFilter('kind') === 'research' ? '1' : '', page });
+    const params = new URLSearchParams({ q: document.getElementById('opp-q').value.trim(), where: document.getElementById('opp-where').value, field: oppFilter('field'), page });
     const res = await apiGet(`/api/opportunities?${params}`);
     const data = await res.json();
     // A newer search started while this one was loading.

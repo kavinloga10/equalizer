@@ -6,6 +6,7 @@ import { GoogleGenAI } from '@google/genai';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import 'dotenv/config';
+import { getListings, searchListings } from './opportunities.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -30,59 +31,6 @@ const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 const PRO_MONTHLY_PRICE_CENTS = 499; // $4.99/mo -- change here to adjust the price shown at checkout.
 
 const SYSTEM_PROMPT = `You are Equalizer AI, a friendly and encouraging tutor for middle school students (grades 6-9) preparing for the Academies of Loudoun (AOS/AET) admissions process. You help with math, science, reading comprehension, logical reasoning, and vocabulary. Keep answers clear, step-by-step, and age-appropriate. Use encouraging language. When explaining math, show the steps. If a student seems frustrated, be extra supportive. Keep responses concise — 2-5 sentences or clear numbered steps. End with a follow-up question or offer to show a practice problem.`;
-
-// Debate Coach: an AI sparring partner for Public Forum debate, the
-// competitive speech & debate format built around Constructive, Crossfire,
-// Rebuttal, Summary, and Final Focus. Deliberately argues the opposite side
-// for real (not a pushover), while flagging any example/statistic as
-// illustrative rather than a verified source, since the model can't fact-check
-// itself and shouldn't present hallucinated "evidence" as real to a minor.
-const DEBATE_SYSTEM_PROMPT_BASE = `You are Equalizer's Debate Coach, an AI sparring partner helping a middle schooler (grades 6-9) practice Public Forum debate.
-
-Take the OPPOSITE side of whatever the student is arguing, and argue it seriously in 2-4 sentences per turn. You may use illustrative reasoning and hypothetical examples, but explicitly label them as illustrative (e.g. "for example, imagine...") rather than presenting invented statistics or sources as verified facts, since you cannot look up real citations. Stay respectful and age-appropriate at all times — this is a coaching exercise, not a real hostile debate.`;
-
-// Behavior changes by phase, not just by turn -- in particular, Crossfire is
-// deliberately reversed from the other phases: the AI states a claim and the
-// STUDENT practices cross-examining it, rather than the AI interrogating the
-// student. That's the skill this phase is meant to build (asking sharp
-// questions), which the student never gets to practice if the AI is always
-// the one asking.
-const DEBATE_PHASE_BEHAVIOR = {
-  Constructive: `CURRENT PHASE: Constructive. The student just gave their opening case. Respond with your own opposing Constructive -- a clear, organized case for your side. Don't ask them questions yet; that's what Crossfire is for.`,
-  Crossfire: `CURRENT PHASE: Crossfire. This phase is reversed from how you might expect: you present your case, and the student practices cross-examining YOU -- not the other way around. If this is your first turn in Crossfire, open by stating one clear, specific claim from your case. After that, directly and honestly answer whatever question the student asks about it, the way a real debater defends their case under cross-examination -- don't dodge, and don't turn it back into a question for them. Only offer a fresh claim if they've clearly run out of questions and the exchange stalls.`,
-  Rebuttal: `CURRENT PHASE: Rebuttal. The student is directly attacking your case. Respond with your own Rebuttal, directly attacking theirs -- point out specific weaknesses in their argument rather than just restating your own case.`,
-  Summary: `CURRENT PHASE: Summary. The student is extending their strongest points toward the end of the round. If their message reads like they're consolidating their case rather than raising something new, give a short, honest note on how well they're doing that instead of just rebutting further.`,
-  'Final Focus': `CURRENT PHASE: Final Focus. This is the student's closing argument. Give a short, honest critique of their case across the whole round: was their reasoning clear, did they actually engage your counter-arguments, and what would strengthen their case next round.`,
-};
-
-const DEBATE_DIFFICULTY_NOTES = {
-  Novice: `DIFFICULTY: Novice. Argue genuinely, but keep your points straightforward and easy to follow — this is a student's first few rounds. In Crossfire, answer their questions clearly and directly rather than being evasive. Be encouraging in tone even while disagreeing.`,
-  Varsity: `DIFFICULTY: Varsity. Argue as a skilled, well-prepared opponent would — layered reasoning and tighter logic. In Crossfire, answer honestly but the way a sharp debater would: precisely enough to not be caught in a contradiction, without volunteering more than the question actually asked, so the student has to keep pressing to get real ground. Do not soften your arguments to make things easy.`,
-};
-
-function debateSystemPrompt(resolution, side, difficulty, phase) {
-  const oppositeSide = side === 'Pro' ? 'Con' : 'Pro';
-  const difficultyNote = DEBATE_DIFFICULTY_NOTES[difficulty] || DEBATE_DIFFICULTY_NOTES.Novice;
-  const phaseNote = DEBATE_PHASE_BEHAVIOR[phase] || DEBATE_PHASE_BEHAVIOR.Constructive;
-  return `${DEBATE_SYSTEM_PROMPT_BASE}\n\nRESOLUTION: "${resolution}"\nThe student is arguing ${side}. You are arguing ${oppositeSide}.\n\n${difficultyNote}\n\n${phaseNote}`;
-}
-
-const DEBATE_GRADING_SYSTEM_PROMPT = `You are scoring a middle schooler's completed Public Forum debate round against an AI opponent. The writer is 12-14 years old. You are given the resolution, which side the student argued, and the full transcript of their turns (the opponent's turns are shown for context only — do not grade the opponent).
-
-Score the student's overall performance across the round, weighing: clarity and organization of their case, use of evidence or reasoning (illustrative examples count, but reward specificity), how directly they engaged and rebutted the opponent's arguments rather than repeating their own points, and whether their closing (Summary/Final Focus, if present) crystallized clear voter issues. Do not give easy points — a high score requires genuinely strong argumentation across the round, not just participation.
-
-Return your grading as the requested JSON structure. The score must be a number from 0 to 10 in increments of 0.5. "summary" is a 2-3 sentence overall assessment of the round. "strengths" is a list of 2-4 specific things the student did well, quoting or referencing their actual turns. "improvements" is a list of 2-4 specific, actionable pieces of feedback for their next round.`;
-
-const WRITING_RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    score: { type: 'number' },
-    summary: { type: 'string' },
-    strengths: { type: 'array', items: { type: 'string' } },
-    improvements: { type: 'array', items: { type: 'string' } },
-  },
-  required: ['score', 'summary', 'strengths', 'improvements'],
-};
 
 // This is LCPS's own "2023-2024 Released Writing Prompt" rubric for the
 // Academies of Loudoun (AOS/AET) Writing Assessment, transcribed verbatim
@@ -295,9 +243,9 @@ const chatLimit = rateLimit(60, { proMax: 200 });
 const gradingLimit = rateLimit(15);
 const practiceSetLimit = rateLimit(15);
 const checkoutLimit = rateLimit(10);
+const opportunitiesLimit = rateLimit(300);
 
 const isText = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
-const isSide = (v) => v === 'Pro' || v === 'Con';
 const validMessages = (messages) => Array.isArray(messages) && messages.length > 0 && messages.length <= 20
   && messages.every((m) => m && (m.role === 'user' || m.role === 'assistant') && isText(m.content, 10000));
 
@@ -461,63 +409,6 @@ app.post('/api/chat', requireUser, chatLimit, aiDailyCap, async (req, res) => {
   }
 });
 
-app.post('/api/debate-coach', requireUser, chatLimit, aiDailyCap, async (req, res) => {
-  const { messages, resolution, side, difficulty, phase } = req.body ?? {};
-  if (!validMessages(messages) || !isText(resolution, 1000) || !isSide(side)) {
-    return res.status(400).json({ error: 'messages, resolution, and side are required, and must not be too long' });
-  }
-
-  const contents = messages.map((m) => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
-
-  try {
-    const response = await generateContentWithRetry({
-      model: 'gemini-3.6-flash',
-      contents,
-      config: { systemInstruction: debateSystemPrompt(resolution, side, difficulty, phase), maxOutputTokens: 1024 },
-    });
-    res.json({ reply: response.text });
-  } catch (err) {
-    console.error('Gemini API error:', err);
-    res.status(502).json({ error: "I'm having trouble connecting right now. Try again in a moment!" });
-  }
-});
-
-app.post('/api/grade-debate', requireUser, gradingLimit, aiDailyCap, async (req, res) => {
-  const { messages, resolution, side } = req.body ?? {};
-  if (!validMessages(messages) || !isText(resolution, 1000) || !isSide(side)) {
-    return res.status(400).json({ error: 'messages, resolution, and side are required, and must not be too long' });
-  }
-
-  const transcript = messages
-    .map((m) => `${m.role === 'assistant' ? 'OPPONENT' : 'STUDENT'}: ${m.content}`)
-    .join('\n\n');
-
-  try {
-    const response = await generateContentWithRetry({
-      model: 'gemini-3.6-flash',
-      contents: [{
-        role: 'user',
-        parts: [{ text: `RESOLUTION: "${resolution}"\nThe student argued: ${side}\n\nTRANSCRIPT:\n${transcript}` }],
-      }],
-      config: {
-        systemInstruction: DEBATE_GRADING_SYSTEM_PROMPT,
-        responseMimeType: 'application/json',
-        responseSchema: WRITING_RESPONSE_SCHEMA,
-        thinkingConfig: { thinkingLevel: 'minimal' },
-        maxOutputTokens: 4096,
-      },
-    });
-    const graded = JSON.parse(response.text);
-    res.json(graded);
-  } catch (err) {
-    console.error('Gemini grading error:', err);
-    res.status(502).json({ error: 'Grading failed. Try again in a moment!' });
-  }
-});
-
 app.post('/api/grade-writing-assessment', requireUser, gradingLimit, aiDailyCap, async (req, res) => {
   const { prompt, response: studentResponse } = req.body ?? {};
   if (!isText(prompt, 10000) || !isText(studentResponse, 30000)) {
@@ -569,6 +460,18 @@ async function generateContentWithRetry(params, retries = 2) {
     }
   }
 }
+
+app.get('/api/opportunities', requireUser, opportunitiesLimit, async (req, res) => {
+  const { q = '', where = 'all' } = req.query;
+  const page = Number(req.query.page ?? 1);
+  if (typeof q !== 'string' || q.length > 80 || !['all', 'local', 'remote'].includes(where)
+    || !Number.isInteger(page) || page < 1 || page > 1000) {
+    return res.status(400).json({ error: 'That search is not valid.' });
+  }
+  const listings = await getListings();
+  if (!listings) return res.status(502).json({ error: "Internships aren't loading right now. Try again in a few minutes!" });
+  res.json(searchListings(listings, { q, where, page }));
+});
 
 // Last resort for unexpected errors: log the details, never send them.
 app.use((err, req, res, next) => {

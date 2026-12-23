@@ -358,9 +358,6 @@
         <label>What grade are you in?
           <select id="opp-grade" onchange="applyOppFilters()">
             <option value="">Any grade</option>
-            <option value="6">6th grade</option>
-            <option value="7">7th grade</option>
-            <option value="8">8th grade</option>
             <option value="9">9th grade</option>
             <option value="10">10th grade</option>
             <option value="11">11th grade</option>
@@ -397,7 +394,7 @@
     </div>
 
     <h2 class="opp-heading">Programs for students</h2>
-    <p class="opp-sub">Made for middle and high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you apply.</p>
+    <p class="opp-sub">Open to high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you apply.</p>
     <p class="opp-status" id="opp-teen-status" role="status"></p>
     <div class="opp-grid" id="opp-teen"></div>
     <p class="opp-later" id="opp-later" hidden></p>
@@ -2069,7 +2066,7 @@ function proGenNext() {
 // ═══════════════════════════════════════════════════════
 // Every fact here was read on the linked official page. deadline is the last
 // moment to apply; once it passes the card shows as closed on its own.
-// grades: who can take part, as school grades. fields and kinds match the
+// grades: which of the finder's grades (9 to 12, 13 = college) can take part. fields and kinds match the
 // option values in the finder. Programs without a published deadline say how
 // joining works in when.
 const STUDENT_PROGRAMS = [
@@ -2096,49 +2093,42 @@ const STUDENT_PROGRAMS = [
   },
   {
     name: 'Technovation Challenge', where: 'Online or a local group', deadline: '2027-03-11T23:59:00-08:00', cost: 'Free',
-    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['coding', 'ai', 'business', 'community'], kinds: ['competition'],
+    grades: [9, 10, 11, 12], fields: ['coding', 'ai', 'business', 'community'], kinds: ['competition'],
     about: 'Team up to build a tech project that solves a problem in your community, with a mentor. Projects are due May 5, 2027.',
     who: 'Ages 8 to 18, in teams. There is a girls track and a mixed track for co-ed and boys teams.',
     url: 'https://technovationchallenge.org/get-involved/',
   },
   {
-    name: 'MATHCOUNTS Competition Series', where: 'Local, then state and national', when: 'Late sign-up in some areas',
-    grades: [6, 7, 8], fields: ['math'], kinds: ['competition'],
-    about: 'Math contests for middle schoolers. Local rounds run through January, state rounds in February 2027.',
-    who: 'Grades 6 to 8, through your school or on your own as a non-school competitor.',
-    url: 'https://www.mathcounts.org/programs/mathcounts-competition-series',
-  },
-  {
     name: 'National History Day', where: 'Your school, then regionals', when: 'Ask a teacher',
-    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['writing'], kinds: ['competition', 'research'],
+    grades: [9, 10, 11, 12], fields: ['writing'], kinds: ['competition', 'research'],
     about: 'Research a history topic and enter your project. The 2027 theme is Innovation in History.',
     who: 'Grades 6 to 12. Projects start at your school.',
     url: 'https://nhd.org/en/contest/',
   },
   {
     name: 'Science Olympiad', where: 'Your school', when: 'Ask a teacher',
-    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['science', 'engineering'], kinds: ['competition'],
+    grades: [9, 10, 11, 12], fields: ['science', 'engineering'], kinds: ['competition'],
     about: 'A 15-person team competes in science and engineering events.',
     who: 'Middle and high schoolers on a school or state-program team.',
     url: 'https://www.soinc.org/bc-events',
   },
   {
     name: 'Future City', where: 'Regionals, then Washington, DC', when: 'Teams form in the fall', cost: '$25 per organization',
-    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['engineering', 'design'], kinds: ['competition'],
+    grades: [9, 10, 11, 12], fields: ['engineering', 'design'], kinds: ['competition'],
     about: 'Design and build a model of a city that solves a real engineering problem.',
     who: 'Middle and high school teams of 3 or more, with an educator and a mentor.',
     url: 'https://futurecity.org/future-city-middle-school/how-future-city-works/',
   },
   {
     name: 'Loudoun County Teen Volunteer Program', where: 'Loudoun County, VA', when: 'Call 703-777-0343',
-    grades: [8, 9, 10, 11, 12], fields: ['community'], kinds: ['volunteer'],
+    grades: [9, 10, 11, 12], fields: ['community'], kinds: ['volunteer'],
     about: 'Earn community service hours with Loudoun Parks, Recreation and Community Services.',
     who: 'Ages 14 to 18.',
     url: 'https://www.loudoun.gov/4455/Teen-Events-Programs',
   },
   {
     name: 'Congressional App Challenge', where: 'Your congressional district', deadline: '2026-10-26T21:00:00-04:00',
-    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['coding', 'design'], kinds: ['competition'],
+    grades: [9, 10, 11, 12], fields: ['coding', 'design'], kinds: ['competition'],
     about: 'Build an app and submit it to your member of Congress. Dates for 2027 are not out yet.',
     who: 'Middle and high schoolers, alone or in teams of up to 4.',
     url: 'https://www.congressionalappchallenge.us/students/rules/',

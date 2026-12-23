@@ -6,7 +6,7 @@ import { GoogleGenAI } from '@google/genai';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import 'dotenv/config';
-import { getListings, searchListings } from './opportunities.js';
+import { FIELDS, getListings, searchListings } from './opportunities.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -462,15 +462,16 @@ async function generateContentWithRetry(params, retries = 2) {
 }
 
 app.get('/api/opportunities', requireUser, opportunitiesLimit, async (req, res) => {
-  const { q = '', where = 'all' } = req.query;
+  const { q = '', where = 'all', field = '', research = '' } = req.query;
   const page = Number(req.query.page ?? 1);
   if (typeof q !== 'string' || q.length > 80 || !['all', 'local', 'remote'].includes(where)
+    || (field !== '' && !(typeof field === 'string' && Object.hasOwn(FIELDS, field))) || !['', '1'].includes(research)
     || !Number.isInteger(page) || page < 1 || page > 1000) {
     return res.status(400).json({ error: 'That search is not valid.' });
   }
   const listings = await getListings();
   if (!listings) return res.status(502).json({ error: "Internships aren't loading right now. Try again in a few minutes!" });
-  res.json(searchListings(listings, { q, where, page }));
+  res.json(searchListings(listings, { q, where, field, research: research === '1', page }));
 });
 
 // Last resort for unexpected errors: log the details, never send them.

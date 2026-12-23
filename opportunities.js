@@ -11,6 +11,20 @@ const LOCAL = /,\s*(va|md|dc)\b|\b(virginia|maryland|washington,? d\.?c\.?)\b/i;
 const NOT_LOCAL = /west virginia/i;
 const REMOTE = /remote/i;
 
+// Matched against job titles only, since the feed carries no descriptions. A
+// role can fit several fields, and one that fits none still shows unfiltered.
+export const FIELDS = {
+  coding: /software|developer|front.?end|back.?end|full.?stack|\bweb\b|mobile|\bios\b|android|programm|devops|cloud|platform|\bsde\b|\bswe\b|computer|information technology|\bit\b|\bqa\b|reliability/i,
+  ai: /\bai\b|artificial|machine learning|\bml\b|\bdata\b|analytics|deep learning|\bllm|computer vision|\bnlp\b/i,
+  cyber: /cyber|security|threat|cryptograph/i,
+  engineering: /hardware|electrical|mechanical|embedded|robot|aero|firmware|fpga|asic|manufactur|civil|systems engineer|\bchip|silicon|controls|automation|\brf\b|optic|materials|industrial/i,
+  science: /\bbio|health|medic|clinical|chem|pharma|physic|patient|scientific|environmental|energy|laborator/i,
+  math: /quant|statistic|actuar|\bmath/i,
+  business: /business|financ|marketing|\bsales|accounting|product manage|consult|(?<!machine learning )operations|supply|human resources|\bhr\b|strategy|econom|trading|project manage|program manage|\brisk\b|audit/i,
+  design: /\bux\b|\bui\b|graphic|product design|creative|animation|video game|game design/i,
+};
+const RESEARCH = /research/i;
+
 export const isLocal = (location) => LOCAL.test(location) && !NOT_LOCAL.test(location);
 
 // Outside data: anything malformed is dropped, and only https links survive
@@ -42,11 +56,13 @@ export function cleanListings(raw, now = Date.now()) {
   return listings.sort((a, b) => b.posted - a.posted);
 }
 
-export function searchListings(listings, { q = '', where = 'all', page = 1 } = {}) {
+export function searchListings(listings, { q = '', where = 'all', field = '', research = false, page = 1 } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = listings.filter((l) => {
     if (where === 'local' && !l.locations.some(isLocal)) return false;
     if (where === 'remote' && !l.locations.some((x) => REMOTE.test(x))) return false;
+    if (field && !FIELDS[field].test(l.title)) return false;
+    if (research && !RESEARCH.test(l.title)) return false;
     if (!words.length) return true;
     const text = [l.title, l.company, ...l.locations].join(' ').toLowerCase();
     return words.every((w) => text.includes(w));

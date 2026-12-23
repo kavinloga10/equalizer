@@ -352,11 +352,59 @@
 
   <!-- OPPORTUNITIES -->
   <div class="dash-panel" id="panel-opportunities">
-    <h2 class="opp-heading">Open to high schoolers</h2>
-    <p class="opp-sub">Programs that take high school students. We checked each one on its official site in December 2026, so confirm dates there before you apply.</p>
-    <div class="opp-grid" id="opp-teen"></div>
+    <div class="panel-card opp-finder">
+      <h2 class="opp-heading">Find what fits you</h2>
+      <div class="opp-finder-row">
+        <label>What grade are you in?
+          <select id="opp-grade" onchange="applyOppFilters()">
+            <option value="">Any grade</option>
+            <option value="6">6th grade</option>
+            <option value="7">7th grade</option>
+            <option value="8">8th grade</option>
+            <option value="9">9th grade</option>
+            <option value="10">10th grade</option>
+            <option value="11">11th grade</option>
+            <option value="12">12th grade</option>
+            <option value="13">College</option>
+          </select>
+        </label>
+        <label>What are you into?
+          <select id="opp-field" onchange="applyOppFilters()">
+            <option value="">Anything</option>
+            <option value="coding">💻 Coding</option>
+            <option value="ai">🤖 AI &amp; data</option>
+            <option value="cyber">🔐 Cybersecurity</option>
+            <option value="engineering">🔧 Engineering &amp; robotics</option>
+            <option value="science">🧬 Science &amp; medicine</option>
+            <option value="math">➗ Math</option>
+            <option value="business">📈 Business</option>
+            <option value="design">🎨 Art &amp; design</option>
+            <option value="writing">✍️ History &amp; writing</option>
+            <option value="community">🤝 Helping my community</option>
+          </select>
+        </label>
+        <label>What are you looking for?
+          <select id="opp-kind" onchange="applyOppFilters()">
+            <option value="">Anything</option>
+            <option value="internship">Internship or job</option>
+            <option value="research">Research</option>
+            <option value="competition">Competition</option>
+            <option value="volunteer">Volunteering</option>
+          </select>
+        </label>
+        <button class="btn btn-outline" id="opp-clear" type="button" onclick="clearOppFilters()" hidden>Clear</button>
+      </div>
+    </div>
 
-    <h2 class="opp-heading">All internships</h2>
+    <h2 class="opp-heading">Programs for students</h2>
+    <p class="opp-sub">Made for middle and high schoolers. We checked each one on its official site in December 2026, so confirm dates there before you apply.</p>
+    <p class="opp-status" id="opp-teen-status" role="status"></p>
+    <div class="opp-grid" id="opp-teen"></div>
+    <p class="opp-later" id="opp-later" hidden></p>
+
+    <section id="opp-listings">
+    <h2 class="opp-heading">Company internships</h2>
+    <p class="opp-grade-note" id="opp-grade-note" hidden></p>
     <p class="opp-sub">Live listings from company career sites. <strong>Most of these are for college students</strong>, and mostly in tech. Use them to see what's out there and what skills to build, and check the age and grade rules on each page.</p>
     <form class="opp-search" onsubmit="event.preventDefault(); searchOpportunities()">
       <input type="search" id="opp-q" maxlength="80" placeholder="Job, company, or city" aria-label="Search internships">
@@ -371,6 +419,7 @@
     <p class="opp-status" id="opp-status" role="status"></p>
     <div class="opp-list" id="opp-results"></div>
     <div style="text-align:center;margin-top:16px"><button class="btn btn-outline" id="opp-more" onclick="loadOpportunities()" hidden>Show more</button></div>
+    </section>
     <p class="opp-credit">Listings come from the open-source <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener noreferrer">Summer 2027 Internships</a> list. Equalizer doesn't run or vouch for any of these programs.</p>
   </div>
 
@@ -1401,6 +1450,9 @@ async function doLogout() {
   currentUser = null;
   progress = defaultProgress();
   closePracticeTutorPanel();
+  try { localStorage.removeItem(OPP_FILTERS_KEY); } catch (e) {}
+  oppReady = false;
+  for (const name of OPP_FILTERS) document.getElementById('opp-' + name).value = '';
   setAppMode('testprep');
   showPage('landing');
   toast('Signed out. See you next time!');
@@ -2017,27 +2069,83 @@ function proGenNext() {
 // ═══════════════════════════════════════════════════════
 // Every fact here was read on the linked official page. deadline is the last
 // moment to apply; once it passes the card shows as closed on its own.
-const TEEN_PROGRAMS = [
+// grades: who can take part, as school grades. fields and kinds match the
+// option values in the finder. Programs without a published deadline say how
+// joining works in when.
+const STUDENT_PROGRAMS = [
   {
-    name: 'NIST Summer High School Internship Program (SHIP)', where: 'Gaithersburg, MD', deadline: '2027-02-09T23:59:00-05:00', pay: 'Unpaid',
+    name: 'NIST Summer High School Internship Program (SHIP)', where: 'Gaithersburg, MD', deadline: '2027-02-09T23:59:00-05:00', cost: 'Unpaid',
+    grades: [11, 12], fields: ['science', 'engineering', 'coding', 'ai', 'math'], kinds: ['internship', 'research'],
     about: 'Seven weeks of hands-on research at a national science lab, June 21 to August 6, 2027.',
     who: 'Juniors and seniors with a 3.0+ unweighted GPA. U.S. citizens who live within 50 miles.',
     url: 'https://www.nist.gov/ship',
   },
   {
     name: 'Stanford Medicine Summer Research Program (SIMR)', where: 'Stanford, CA', deadline: '2027-02-22T23:59:00-08:00',
+    grades: [11, 12], fields: ['science'], kinds: ['research'],
     about: 'Eight weeks of medical research with Stanford scientists, June 7 to July 29, 2027. Heavily favors Bay Area students.',
     who: 'Juniors and seniors who are 16+ by June 7, 2027. U.S. citizens or permanent residents.',
     url: 'https://simr.stanford.edu/',
   },
   {
-    name: 'NASA OSTEM Internships', where: 'NASA centers', deadline: '2027-03-01T23:59:00-05:00', pay: 'Paid',
+    name: 'NASA OSTEM Internships', where: 'NASA centers', deadline: '2027-03-01T23:59:00-05:00', cost: 'Paid',
+    grades: [12, 13], fields: ['engineering', 'science', 'coding'], kinds: ['internship'],
     about: 'Work on real NASA projects with a mentor. The summer session runs 10 weeks.',
-    who: 'Graduating seniors who are 18 by the start date. U.S. citizens.',
+    who: 'College students, and graduating seniors who are 18 by the start date. U.S. citizens.',
     url: 'https://www.nasa.gov/learning-resources/internship-programs/',
   },
   {
-    name: 'Navy Science & Engineering Apprenticeship (SEAP)', where: 'Navy labs', deadline: '2026-12-02T23:59:00-05:00', pay: '$4,000 stipend',
+    name: 'Technovation Challenge', where: 'Online or a local group', deadline: '2027-03-11T23:59:00-08:00', cost: 'Free',
+    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['coding', 'ai', 'business', 'community'], kinds: ['competition'],
+    about: 'Team up to build a tech project that solves a problem in your community, with a mentor. Projects are due May 5, 2027.',
+    who: 'Ages 8 to 18, in teams. There is a girls track and a mixed track for co-ed and boys teams.',
+    url: 'https://technovationchallenge.org/get-involved/',
+  },
+  {
+    name: 'MATHCOUNTS Competition Series', where: 'Local, then state and national', when: 'Late sign-up in some areas',
+    grades: [6, 7, 8], fields: ['math'], kinds: ['competition'],
+    about: 'Math contests for middle schoolers. Local rounds run through January, state rounds in February 2027.',
+    who: 'Grades 6 to 8, through your school or on your own as a non-school competitor.',
+    url: 'https://www.mathcounts.org/programs/mathcounts-competition-series',
+  },
+  {
+    name: 'National History Day', where: 'Your school, then regionals', when: 'Ask a teacher',
+    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['writing'], kinds: ['competition', 'research'],
+    about: 'Research a history topic and enter your project. The 2027 theme is Innovation in History.',
+    who: 'Grades 6 to 12. Projects start at your school.',
+    url: 'https://nhd.org/en/contest/',
+  },
+  {
+    name: 'Science Olympiad', where: 'Your school', when: 'Ask a teacher',
+    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['science', 'engineering'], kinds: ['competition'],
+    about: 'A 15-person team competes in science and engineering events.',
+    who: 'Middle and high schoolers on a school or state-program team.',
+    url: 'https://www.soinc.org/bc-events',
+  },
+  {
+    name: 'Future City', where: 'Regionals, then Washington, DC', when: 'Teams form in the fall', cost: '$25 per organization',
+    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['engineering', 'design'], kinds: ['competition'],
+    about: 'Design and build a model of a city that solves a real engineering problem.',
+    who: 'Middle and high school teams of 3 or more, with an educator and a mentor.',
+    url: 'https://futurecity.org/future-city-middle-school/how-future-city-works/',
+  },
+  {
+    name: 'Loudoun County Teen Volunteer Program', where: 'Loudoun County, VA', when: 'Call 703-777-0343',
+    grades: [8, 9, 10, 11, 12], fields: ['community'], kinds: ['volunteer'],
+    about: 'Earn community service hours with Loudoun Parks, Recreation and Community Services.',
+    who: 'Ages 14 to 18.',
+    url: 'https://www.loudoun.gov/4455/Teen-Events-Programs',
+  },
+  {
+    name: 'Congressional App Challenge', where: 'Your congressional district', deadline: '2026-10-26T21:00:00-04:00',
+    grades: [6, 7, 8, 9, 10, 11, 12], fields: ['coding', 'design'], kinds: ['competition'],
+    about: 'Build an app and submit it to your member of Congress. Dates for 2027 are not out yet.',
+    who: 'Middle and high schoolers, alone or in teams of up to 4.',
+    url: 'https://www.congressionalappchallenge.us/students/rules/',
+  },
+  {
+    name: 'Navy Science & Engineering Apprenticeship (SEAP)', where: 'Navy labs', deadline: '2026-12-02T23:59:00-05:00', cost: '$4,000 stipend',
+    grades: [10, 11, 12], fields: ['science', 'engineering', 'coding'], kinds: ['internship', 'research'],
     about: 'Eight summer weeks doing research in a Navy lab.',
     who: 'High schoolers who finished 9th grade and are 16+ by the start date. U.S. citizens.',
     url: 'https://www.navalsteminterns.us/seap/',
@@ -2045,29 +2153,83 @@ const TEEN_PROGRAMS = [
 ];
 
 let oppPage = 0;
+let oppReady = false;
 let oppRequest = 0;
 
+// Stays in this browser: the grade is never sent to the server.
+const OPP_FILTERS_KEY = 'equalizer_opp_filters';
+const OPP_FILTERS = ['grade', 'field', 'kind'];
+const oppFilter = (name) => document.getElementById('opp-' + name).value;
+
 function openOpportunities() {
-  renderTeenPrograms();
-  if (!oppPage) searchOpportunities();
+  if (oppReady) {
+    // Coming back after a failed load: try again.
+    if (!oppPage && !document.getElementById('opp-listings').hidden) searchOpportunities();
+    return;
+  }
+  oppReady = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPP_FILTERS_KEY)) || {};
+    for (const name of OPP_FILTERS) {
+      const select = document.getElementById('opp-' + name);
+      if ([...select.options].some(o => o.value === saved[name])) select.value = saved[name];
+    }
+  } catch (e) {}
+  applyOppFilters();
 }
 
-function renderTeenPrograms() {
+function applyOppFilters() {
+  const saved = Object.fromEntries(OPP_FILTERS.map(name => [name, oppFilter(name)]));
+  try { localStorage.setItem(OPP_FILTERS_KEY, JSON.stringify(saved)); } catch (e) {}
+  document.getElementById('opp-clear').hidden = !Object.values(saved).some(Boolean);
+  renderStudentPrograms();
+
+  // Company listings are all internships, and the feed is too tech-focused to
+  // have anything real for the last two.
+  const showListings = !['competition', 'volunteer'].includes(saved.kind) && !['writing', 'community'].includes(saved.field);
+  document.getElementById('opp-listings').hidden = !showListings;
+  const note = document.getElementById('opp-grade-note');
+  note.hidden = !saved.grade || Number(saved.grade) > 12;
+  note.textContent = `You picked ${gradeName(saved.grade)}. Nearly all of these want college students, so treat them as a look ahead rather than places to apply now.`;
+  if (showListings) searchOpportunities();
+  else oppRequest++; // drop any search still loading
+}
+
+function clearOppFilters() {
+  for (const name of OPP_FILTERS) document.getElementById('opp-' + name).value = '';
+  applyOppFilters();
+}
+
+const gradeName = (grade) => Number(grade) > 12 ? 'college' : `${grade}th grade`;
+
+function renderStudentPrograms() {
   const now = Date.now();
-  const isClosed = (p) => p.deadline && Date.parse(p.deadline) < now;
-  document.getElementById('opp-teen').innerHTML = [...TEEN_PROGRAMS].sort((a, b) => isClosed(a) - isClosed(b)).map(p => {
+  const isClosed = (p) => !!p.deadline && Date.parse(p.deadline) < now;
+  const grade = Number(oppFilter('grade'));
+  const field = oppFilter('field');
+  const kind = oppFilter('kind');
+  const fits = STUDENT_PROGRAMS.filter(p => (!field || p.fields.includes(field)) && (!kind || p.kinds.includes(kind)));
+  const matches = fits.filter(p => !grade || p.grades.includes(grade)).sort((a, b) => isClosed(a) - isClosed(b));
+  const later = grade ? fits.filter(p => p.grades[0] > grade).sort((a, b) => a.grades[0] - b.grades[0]) : [];
+
+  document.getElementById('opp-teen-status').textContent = matches.length
+    ? `${matches.length} program${matches.length === 1 ? '' : 's'}${grade ? ` for ${gradeName(grade)}` : ''}`
+    : 'Nothing here fits yet. Try changing one of your answers to "Anything".';
+  const laterEl = document.getElementById('opp-later');
+  laterEl.hidden = !later.length;
+  laterEl.textContent = 'Coming up for you: ' + later.map(p => `${p.name} (${gradeName(p.grades[0])})`).join(', ') + '.';
+
+  document.getElementById('opp-teen').innerHTML = matches.map(p => {
     // The calendar date as the program states it, not converted between time zones.
     const due = p.deadline && new Date(p.deadline.slice(0, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-    const status = !p.deadline ? '' : isClosed(p)
-      ? '<span class="opp-tag">Closed for this cycle</span>'
-      : `<span class="opp-tag open">Apply by ${due}</span>`;
+    const status = isClosed(p) ? 'Closed for this cycle' : due ? `Apply by ${due}` : p.when;
     return `
       <div class="panel-card opp-card">
-        <div class="opp-tags">${status}${p.pay ? `<span class="opp-tag">${escapeHtml(p.pay)}</span>` : ''}</div>
+        <div class="opp-tags"><span class="opp-tag${due && !isClosed(p) ? ' open' : ''}">${escapeHtml(status)}</span>${p.cost ? `<span class="opp-tag">${escapeHtml(p.cost)}</span>` : ''}</div>
         <h3>${escapeHtml(p.name)}</h3>
         <p class="opp-meta">📍 ${escapeHtml(p.where)}</p>
         <p>${escapeHtml(p.about)}</p>
-        <p><strong>Who can apply:</strong> ${escapeHtml(p.who)}</p>
+        <p><strong>Who can join:</strong> ${escapeHtml(p.who)}</p>
         <a class="btn btn-outline" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Official site ↗</a>
       </div>`;
   }).join('');
@@ -2087,7 +2249,7 @@ async function loadOpportunities() {
   more.hidden = true;
   if (page === 1) status.textContent = 'Loading internships…';
   try {
-    const params = new URLSearchParams({ q: document.getElementById('opp-q').value.trim(), where: document.getElementById('opp-where').value, page });
+    const params = new URLSearchParams({ q: document.getElementById('opp-q').value.trim(), where: document.getElementById('opp-where').value, field: oppFilter('field'), research: oppFilter('kind') === 'research' ? '1' : '', page });
     const res = await apiGet(`/api/opportunities?${params}`);
     const data = await res.json();
     // A newer search started while this one was loading.
